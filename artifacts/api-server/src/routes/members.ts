@@ -1,10 +1,20 @@
 import { Router } from "express";
 import { db, membersTable } from "@workspace/db";
-import { eq, and, ilike, or } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth.js";
 
 const router = Router();
 router.use(requireAuth);
+
+function serializeMember(m: typeof membersTable.$inferSelect) {
+  return {
+    id: m.id, name: m.name, email: m.email, phone: m.phone,
+    membershipType: m.membershipType, membershipExpiry: m.membershipExpiry,
+    status: m.status, joinedAt: m.joinedAt, workoutPlanId: m.workoutPlanId,
+    notes: m.notes, photoUrl: m.photoUrl, qrToken: m.qrToken,
+    emergencyContact: m.emergencyContact, address: m.address, dateOfBirth: m.dateOfBirth,
+  };
+}
 
 router.get("/", async (req, res) => {
   try {
@@ -19,14 +29,12 @@ router.get("/", async (req, res) => {
     if (status) members = members.filter(m => m.status === status);
     if (search) {
       const s = search.toLowerCase();
-      members = members.filter(m => m.name.toLowerCase().includes(s) || m.email.toLowerCase().includes(s) || m.phone.includes(s));
+      members = members.filter(m =>
+        m.name.toLowerCase().includes(s) || m.email.toLowerCase().includes(s) || m.phone.includes(s)
+      );
     }
 
-    res.json(members.map(m => ({
-      id: m.id, name: m.name, email: m.email, phone: m.phone,
-      membershipType: m.membershipType, membershipExpiry: m.membershipExpiry,
-      status: m.status, joinedAt: m.joinedAt, workoutPlanId: m.workoutPlanId, notes: m.notes,
-    })));
+    res.json(members.map(serializeMember));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
@@ -36,23 +44,23 @@ router.get("/", async (req, res) => {
 router.post("/", async (req, res) => {
   try {
     const gymId = req.gymId!;
-    const { name, email, phone, membershipType, membershipExpiry, workoutPlanId, notes } = req.body;
+    const { name, email, phone, membershipType, membershipExpiry, workoutPlanId, notes, emergencyContact, address } = req.body;
 
     if (!name || !email || !phone || !membershipType || !membershipExpiry) {
       res.status(400).json({ error: "Missing required fields" });
       return;
     }
 
+    // Auto-generate QR token
+    const qrToken = `GF-${gymId}-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+
     const [member] = await db.insert(membersTable).values({
       gymId, name, email, phone, membershipType, membershipExpiry,
       workoutPlanId: workoutPlanId ?? null, notes: notes ?? null,
+      emergencyContact: emergencyContact ?? null, address: address ?? null, qrToken,
     }).returning();
 
-    res.status(201).json({
-      id: member.id, name: member.name, email: member.email, phone: member.phone,
-      membershipType: member.membershipType, membershipExpiry: member.membershipExpiry,
-      status: member.status, joinedAt: member.joinedAt, workoutPlanId: member.workoutPlanId, notes: member.notes,
-    });
+    res.status(201).json(serializeMember(member));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
@@ -67,11 +75,7 @@ router.get("/:id", async (req, res) => {
       where: and(eq(membersTable.id, id), eq(membersTable.gymId, gymId)),
     });
     if (!member) { res.status(404).json({ error: "Member not found" }); return; }
-    res.json({
-      id: member.id, name: member.name, email: member.email, phone: member.phone,
-      membershipType: member.membershipType, membershipExpiry: member.membershipExpiry,
-      status: member.status, joinedAt: member.joinedAt, workoutPlanId: member.workoutPlanId, notes: member.notes,
-    });
+    res.json(serializeMember(member));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
@@ -87,23 +91,15 @@ router.patch("/:id", async (req, res) => {
     });
     if (!existing) { res.status(404).json({ error: "Member not found" }); return; }
 
-    const { name, email, phone, membershipType, membershipExpiry, status, workoutPlanId, notes } = req.body;
+    const allowed = ["name", "email", "phone", "membershipType", "membershipExpiry", "status", "workoutPlanId", "notes", "photoUrl", "emergencyContact", "address", "dateOfBirth"] as const;
     const updates: Partial<typeof membersTable.$inferInsert> = {};
-    if (name !== undefined) updates.name = name;
-    if (email !== undefined) updates.email = email;
-    if (phone !== undefined) updates.phone = phone;
-    if (membershipType !== undefined) updates.membershipType = membershipType;
-    if (membershipExpiry !== undefined) updates.membershipExpiry = membershipExpiry;
-    if (status !== undefined) updates.status = status;
-    if (workoutPlanId !== undefined) updates.workoutPlanId = workoutPlanId;
-    if (notes !== undefined) updates.notes = notes;
+    for (const key of allowed) {
+      if (req.body[key] !== undefined) (updates as any)[key] = req.body[key];
+    }
 
-    const [updated] = await db.update(membersTable).set(updates).where(and(eq(membersTable.id, id), eq(membersTable.gymId, gymId))).returning();
-    res.json({
-      id: updated.id, name: updated.name, email: updated.email, phone: updated.phone,
-      membershipType: updated.membershipType, membershipExpiry: updated.membershipExpiry,
-      status: updated.status, joinedAt: updated.joinedAt, workoutPlanId: updated.workoutPlanId, notes: updated.notes,
-    });
+    const [updated] = await db.update(membersTable).set(updates)
+      .where(and(eq(membersTable.id, id), eq(membersTable.gymId, gymId))).returning();
+    res.json(serializeMember(updated));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });

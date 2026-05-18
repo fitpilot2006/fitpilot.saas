@@ -1,46 +1,102 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search, Pencil, Trash2, X, ChevronDown } from "lucide-react";
+import {
+  Plus, Search, Pencil, Trash2, X, QrCode, Download,
+  User, Phone, Mail, Calendar, Shield, ChevronDown,
+} from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { api } from "../lib/api.js";
-import { formatDate, membershipStatusColor, cn } from "../lib/utils.js";
+import { formatDate, daysUntil, membershipStatusColor, cn } from "../lib/utils.js";
 
 interface Member {
-  id: number;
-  name: string;
-  email: string;
-  phone: string;
-  membershipType: string;
-  membershipExpiry: string;
-  status: string;
-  joinedAt: string;
-  workoutPlanId: number | null;
-  notes: string | null;
+  id: number; name: string; email: string; phone: string;
+  membershipType: string; membershipExpiry: string; status: string;
+  joinedAt: string; workoutPlanId: number | null; notes: string | null;
+  photoUrl: string | null; qrToken: string | null; emergencyContact: string | null;
 }
 
-const emptyForm = { name: "", email: "", phone: "", membershipType: "basic", membershipExpiry: "", workoutPlanId: "", notes: "", status: "active" };
+const MEMBERSHIP_TYPES = ["basic", "standard", "premium", "vip"];
+const CURRENCIES = ["USD", "EUR", "GBP", "AED", "INR", "PKR", "SAR", "CAD", "AUD"];
+const emptyForm = {
+  name: "", email: "", phone: "", membershipType: "basic",
+  membershipExpiry: "", workoutPlanId: "", notes: "", status: "active",
+  emergencyContact: "",
+};
+
+function Avatar({ name, photoUrl, size = "md" }: { name: string; photoUrl?: string | null; size?: "sm" | "md" | "lg" }) {
+  const sz = size === "sm" ? "w-8 h-8 text-xs" : size === "lg" ? "w-14 h-14 text-lg" : "w-10 h-10 text-sm";
+  const initials = name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
+  const colors = ["bg-orange-500", "bg-violet-500", "bg-blue-500", "bg-emerald-500", "bg-rose-500", "bg-amber-500"];
+  const color = colors[name.charCodeAt(0) % colors.length];
+  if (photoUrl) return <img src={photoUrl} alt={name} className={`${sz} rounded-full object-cover flex-shrink-0`} />;
+  return (
+    <div className={`${sz} ${color} rounded-full flex items-center justify-center font-bold text-white flex-shrink-0`}>
+      {initials}
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const cfg: Record<string, string> = {
+    active: "bg-emerald-500/15 text-emerald-400 border-emerald-500/25",
+    expired: "bg-red-500/15 text-red-400 border-red-500/25",
+    suspended: "bg-amber-500/15 text-amber-400 border-amber-500/25",
+  };
+  return (
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border capitalize ${cfg[status] ?? "bg-slate-500/15 text-slate-400 border-slate-500/25"}`}>
+      <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${status === "active" ? "bg-emerald-400" : status === "expired" ? "bg-red-400" : "bg-amber-400"}`} />
+      {status}
+    </span>
+  );
+}
+
+function TypeBadge({ type }: { type: string }) {
+  const cfg: Record<string, string> = {
+    vip: "bg-amber-500/15 text-amber-400 border-amber-500/30",
+    premium: "bg-violet-500/15 text-violet-400 border-violet-500/30",
+    standard: "bg-blue-500/15 text-blue-400 border-blue-500/30",
+    basic: "bg-slate-600/40 text-slate-400 border-slate-600/40",
+  };
+  return (
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border capitalize ${cfg[type] ?? cfg.basic}`}>
+      {type}
+    </span>
+  );
+}
 
 export default function MembersPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [modal, setModal] = useState<"add" | "edit" | null>(null);
+  const [tab, setTab] = useState<"all" | "active" | "expired" | "suspended">("all");
+  const [modal, setModal] = useState<"add" | "edit" | "qr" | null>(null);
   const [editing, setEditing] = useState<Member | null>(null);
+  const [qrMember, setQrMember] = useState<Member | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [deleteId, setDeleteId] = useState<number | null>(null);
 
+  const statusFilter = tab === "all" ? "" : tab;
   const { data: members = [], isLoading } = useQuery<Member[]>({
     queryKey: ["members", statusFilter],
     queryFn: () => api.get(`/members${statusFilter ? `?status=${statusFilter}` : ""}`),
   });
 
   const filtered = members.filter(m =>
-    !search || m.name.toLowerCase().includes(search.toLowerCase()) ||
-    m.email.toLowerCase().includes(search.toLowerCase()) || m.phone.includes(search)
+    !search ||
+    m.name.toLowerCase().includes(search.toLowerCase()) ||
+    m.email.toLowerCase().includes(search.toLowerCase()) ||
+    m.phone.includes(search)
   );
+
+  const counts = {
+    all: members.length,
+    active: members.filter(m => m.status === "active").length,
+    expired: members.filter(m => m.status === "expired").length,
+    suspended: members.filter(m => m.status === "suspended").length,
+  };
 
   const createMutation = useMutation({
     mutationFn: (data: typeof form) => api.post("/members", { ...data, workoutPlanId: data.workoutPlanId ? Number(data.workoutPlanId) : null }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["members"] }); closeModal(); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["members"] }); qc.invalidateQueries({ queryKey: ["dashboard-stats"] }); closeModal(); },
   });
 
   const updateMutation = useMutation({
@@ -51,16 +107,16 @@ export default function MembersPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: number) => api.delete(`/members/${id}`),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["members"] }); setDeleteId(null); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["members"] }); qc.invalidateQueries({ queryKey: ["dashboard-stats"] }); setDeleteId(null); },
   });
 
   function openAdd() { setForm(emptyForm); setEditing(null); setModal("add"); }
   function openEdit(m: Member) {
-    setForm({ name: m.name, email: m.email, phone: m.phone, membershipType: m.membershipType, membershipExpiry: m.membershipExpiry, workoutPlanId: m.workoutPlanId?.toString() ?? "", notes: m.notes ?? "", status: m.status });
-    setEditing(m);
-    setModal("edit");
+    setForm({ name: m.name, email: m.email, phone: m.phone, membershipType: m.membershipType, membershipExpiry: m.membershipExpiry, workoutPlanId: m.workoutPlanId?.toString() ?? "", notes: m.notes ?? "", status: m.status, emergencyContact: m.emergencyContact ?? "" });
+    setEditing(m); setModal("edit");
   }
-  function closeModal() { setModal(null); setEditing(null); }
+  function openQr(m: Member) { setQrMember(m); setModal("qr"); }
+  function closeModal() { setModal(null); setEditing(null); setQrMember(null); }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -71,126 +127,198 @@ export default function MembersPage() {
   const isPending = createMutation.isPending || updateMutation.isPending;
   const mutError = (createMutation.error || updateMutation.error) as Error | null;
 
+  const tabs: { key: typeof tab; label: string }[] = [
+    { key: "all", label: "All" },
+    { key: "active", label: "Active" },
+    { key: "expired", label: "Expired" },
+    { key: "suspended", label: "Suspended" },
+  ];
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Members</h1>
-          <p className="text-slate-400 text-sm mt-1">{members.length} total members</p>
+          <p className="text-slate-400 text-sm mt-0.5">{members.length} total · {counts.active} active</p>
         </div>
-        <button onClick={openAdd} className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+        <button onClick={openAdd} className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-orange-500/20">
           <Plus className="w-4 h-4" /> Add Member
         </button>
       </div>
 
-      <div className="flex gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input
-            value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="Search members..."
-            className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-orange-500"
-          />
-        </div>
-        <select
-          value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
-          className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-orange-500"
-        >
-          <option value="">All Status</option>
-          <option value="active">Active</option>
-          <option value="expired">Expired</option>
-          <option value="suspended">Suspended</option>
-        </select>
+      {/* Tabs */}
+      <div className="flex gap-1 bg-slate-800/60 border border-white/5 rounded-xl p-1 w-fit">
+        {tabs.map(({ key, label }) => (
+          <button
+            key={key}
+            onClick={() => setTab(key)}
+            className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${tab === key ? "bg-orange-500 text-white shadow" : "text-slate-400 hover:text-white"}`}
+          >
+            {label}
+            <span className={`ml-1.5 text-xs ${tab === key ? "text-orange-100" : "text-slate-600"}`}>{counts[key]}</span>
+          </button>
+        ))}
       </div>
 
-      <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
+      {/* Search */}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+        <input
+          value={search} onChange={e => setSearch(e.target.value)}
+          placeholder="Search by name, email, or phone..."
+          className="w-full bg-slate-800/60 border border-white/5 rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-orange-500/50 focus:bg-slate-800"
+        />
+      </div>
+
+      {/* Table */}
+      <div className="bg-slate-800/60 border border-white/5 rounded-2xl overflow-hidden">
         {isLoading ? (
-          <div className="flex items-center justify-center py-12">
-            <div className="animate-spin rounded-full h-6 w-6 border-2 border-orange-500 border-t-transparent" />
+          <div className="space-y-px">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="h-16 bg-slate-800/40 animate-pulse" />
+            ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="py-12 text-center text-slate-500">No members found</div>
+          <div className="py-16 text-center">
+            <User className="w-8 h-8 text-slate-700 mx-auto mb-3" />
+            <p className="text-slate-500 text-sm">No members found</p>
+            {search && <p className="text-slate-600 text-xs mt-1">Try a different search term</p>}
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-700 text-slate-400 text-left">
-                  <th className="px-4 py-3 font-medium">Name</th>
-                  <th className="px-4 py-3 font-medium hidden md:table-cell">Email</th>
-                  <th className="px-4 py-3 font-medium hidden sm:table-cell">Membership</th>
-                  <th className="px-4 py-3 font-medium">Expiry</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium w-20">Actions</th>
+                <tr className="border-b border-white/5 text-slate-500 text-xs uppercase tracking-wider">
+                  <th className="px-5 py-3 font-medium text-left">Member</th>
+                  <th className="px-4 py-3 font-medium text-left hidden md:table-cell">Contact</th>
+                  <th className="px-4 py-3 font-medium text-left hidden sm:table-cell">Plan</th>
+                  <th className="px-4 py-3 font-medium text-left">Expiry</th>
+                  <th className="px-4 py-3 font-medium text-left">Status</th>
+                  <th className="px-4 py-3 font-medium text-right w-28">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map(m => (
-                  <tr key={m.id} className="border-b border-slate-700/50 hover:bg-slate-700/30">
-                    <td className="px-4 py-3 text-white font-medium">{m.name}</td>
-                    <td className="px-4 py-3 text-slate-400 hidden md:table-cell">{m.email}</td>
-                    <td className="px-4 py-3 text-slate-400 capitalize hidden sm:table-cell">{m.membershipType}</td>
-                    <td className="px-4 py-3 text-slate-400">{formatDate(m.membershipExpiry)}</td>
-                    <td className="px-4 py-3">
-                      <span className={`capitalize font-medium ${membershipStatusColor(m.status)}`}>{m.status}</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <button onClick={() => openEdit(m)} className="text-slate-400 hover:text-white transition-colors"><Pencil className="w-4 h-4" /></button>
-                        <button onClick={() => setDeleteId(m.id)} className="text-slate-400 hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {filtered.map(m => {
+                  const days = daysUntil(m.membershipExpiry);
+                  return (
+                    <tr key={m.id} className="border-b border-white/5 last:border-0 hover:bg-white/3 transition-colors">
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <Avatar name={m.name} photoUrl={m.photoUrl} />
+                          <div>
+                            <p className="font-medium text-white">{m.name}</p>
+                            <p className="text-xs text-slate-500 hidden sm:block">{m.email}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-4 hidden md:table-cell">
+                        <div className="flex items-center gap-1.5 text-slate-400">
+                          <Phone className="w-3.5 h-3.5" />
+                          <span className="text-xs">{m.phone}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-4 hidden sm:table-cell">
+                        <TypeBadge type={m.membershipType} />
+                      </td>
+                      <td className="px-4 py-4">
+                        <div>
+                          <p className="text-sm text-slate-300">{formatDate(m.membershipExpiry)}</p>
+                          <p className={`text-xs mt-0.5 ${days <= 0 ? "text-red-400" : days <= 7 ? "text-amber-400" : "text-slate-600"}`}>
+                            {days <= 0 ? "Expired" : days <= 7 ? `${days}d left` : ""}
+                          </p>
+                        </div>
+                      </td>
+                      <td className="px-4 py-4"><StatusBadge status={m.status} /></td>
+                      <td className="px-4 py-4">
+                        <div className="flex items-center justify-end gap-1">
+                          <button onClick={() => openQr(m)} title="View QR" className="p-1.5 text-slate-500 hover:text-orange-400 hover:bg-orange-500/10 rounded-lg transition-all">
+                            <QrCode className="w-4 h-4" />
+                          </button>
+                          <button onClick={() => openEdit(m)} title="Edit" className="p-1.5 text-slate-500 hover:text-white hover:bg-white/5 rounded-lg transition-all">
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button onClick={() => setDeleteId(m.id)} title="Delete" className="p-1.5 text-slate-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-all">
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </div>
 
-      {modal && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-          <div className="bg-slate-800 rounded-2xl w-full max-w-md border border-slate-700 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-6 border-b border-slate-700">
-              <h2 className="text-lg font-semibold text-white">{modal === "edit" ? "Edit Member" : "Add Member"}</h2>
-              <button onClick={closeModal} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+      {/* Add/Edit Modal */}
+      {(modal === "add" || modal === "edit") && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between p-6 border-b border-white/5 sticky top-0 bg-slate-900 z-10">
+              <div>
+                <h2 className="text-lg font-bold text-white">{modal === "edit" ? "Edit Member" : "Add New Member"}</h2>
+                <p className="text-xs text-slate-500 mt-0.5">{modal === "edit" ? "Update member details" : "Fill in member information"}</p>
+              </div>
+              <button onClick={closeModal} className="text-slate-500 hover:text-white p-1.5 hover:bg-white/5 rounded-lg transition-all"><X className="w-5 h-5" /></button>
             </div>
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              {mutError && <div className="bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2 text-red-400 text-sm">{mutError.message}</div>}
-              {[
-                { k: "name", label: "Name", type: "text" },
-                { k: "email", label: "Email", type: "email" },
-                { k: "phone", label: "Phone", type: "tel" },
-                { k: "membershipExpiry", label: "Membership Expiry", type: "date" },
-              ].map(({ k, label, type }) => (
-                <div key={k}>
-                  <label className="block text-sm font-medium text-slate-300 mb-1.5">{label}</label>
-                  <input type={type} value={form[k as keyof typeof form]} onChange={e => setForm(f => ({ ...f, [k]: e.target.value }))} required
-                    className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-orange-500" />
+              {mutError && <div className="bg-red-500/10 border border-red-500/25 rounded-xl px-4 py-3 text-red-400 text-sm">{mutError.message}</div>}
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="col-span-2">
+                  <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Full Name *</label>
+                  <input type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required placeholder="John Doe"
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50" />
                 </div>
-              ))}
-              <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1.5">Membership Type</label>
-                <select value={form.membershipType} onChange={e => setForm(f => ({ ...f, membershipType: e.target.value }))}
-                  className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-orange-500">
-                  <option value="basic">Basic</option>
-                  <option value="standard">Standard</option>
-                  <option value="premium">Premium</option>
-                </select>
-              </div>
-              {modal === "edit" && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-1.5">Status</label>
-                  <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
-                    className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-orange-500">
-                    <option value="active">Active</option>
-                    <option value="expired">Expired</option>
-                    <option value="suspended">Suspended</option>
+                  <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Email *</label>
+                  <input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} required placeholder="john@example.com"
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Phone *</label>
+                  <input type="tel" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} required placeholder="+1 555 0100"
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Membership Plan *</label>
+                  <select value={form.membershipType} onChange={e => setForm(f => ({ ...f, membershipType: e.target.value }))}
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500/50">
+                    {MEMBERSHIP_TYPES.map(t => <option key={t} value={t} className="capitalize">{t.charAt(0).toUpperCase() + t.slice(1)}</option>)}
                   </select>
                 </div>
-              )}
+                <div>
+                  <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Expiry Date *</label>
+                  <input type="date" value={form.membershipExpiry} onChange={e => setForm(f => ({ ...f, membershipExpiry: e.target.value }))} required
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500/50" />
+                </div>
+                {modal === "edit" && (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Status</label>
+                    <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
+                      className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500/50">
+                      <option value="active">Active</option>
+                      <option value="expired">Expired</option>
+                      <option value="suspended">Suspended</option>
+                    </select>
+                  </div>
+                )}
+                <div className="col-span-2">
+                  <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Emergency Contact</label>
+                  <input type="text" value={form.emergencyContact} onChange={e => setForm(f => ({ ...f, emergencyContact: e.target.value }))} placeholder="Name & phone"
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50" />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Notes</label>
+                  <textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={3} placeholder="Any additional notes..."
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50 resize-none" />
+                </div>
+              </div>
+
               <div className="flex gap-3 pt-2">
-                <button type="button" onClick={closeModal} className="flex-1 bg-slate-700 hover:bg-slate-600 text-white rounded-lg py-2.5 text-sm font-medium transition-colors">Cancel</button>
-                <button type="submit" disabled={isPending} className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white rounded-lg py-2.5 text-sm font-medium transition-colors">
+                <button type="button" onClick={closeModal} className="flex-1 bg-white/5 hover:bg-white/10 text-white rounded-xl py-2.5 text-sm font-medium transition-all">Cancel</button>
+                <button type="submit" disabled={isPending} className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white rounded-xl py-2.5 text-sm font-semibold transition-all shadow-lg shadow-orange-500/20">
                   {isPending ? "Saving..." : modal === "edit" ? "Save Changes" : "Add Member"}
                 </button>
               </div>
@@ -199,15 +327,50 @@ export default function MembersPage() {
         </div>
       )}
 
+      {/* QR Code Modal */}
+      {modal === "qr" && qrMember && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-xs shadow-2xl">
+            <div className="flex items-center justify-between p-5 border-b border-white/5">
+              <h2 className="text-base font-bold text-white">Member QR Code</h2>
+              <button onClick={closeModal} className="text-slate-500 hover:text-white p-1 rounded-lg"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="p-6 flex flex-col items-center gap-4">
+              <Avatar name={qrMember.name} photoUrl={qrMember.photoUrl} size="lg" />
+              <div className="text-center">
+                <p className="font-semibold text-white">{qrMember.name}</p>
+                <TypeBadge type={qrMember.membershipType} />
+              </div>
+              <div className="bg-white p-4 rounded-2xl shadow-lg">
+                <QRCodeSVG
+                  value={qrMember.qrToken ?? `MEMBER-${qrMember.id}`}
+                  size={180}
+                  level="M"
+                />
+              </div>
+              <p className="text-xs text-slate-500 font-mono">{qrMember.qrToken ?? `MEMBER-${qrMember.id}`}</p>
+              <p className="text-xs text-slate-500 text-center">
+                Expires: <span className="text-white">{formatDate(qrMember.membershipExpiry)}</span>
+              </p>
+              <StatusBadge status={qrMember.status} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirm */}
       {deleteId && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-          <div className="bg-slate-800 rounded-2xl p-6 w-full max-w-sm border border-slate-700">
-            <h3 className="text-lg font-semibold text-white mb-2">Delete Member</h3>
-            <p className="text-slate-400 text-sm mb-6">Are you sure? This action cannot be undone.</p>
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-slate-900 border border-white/10 rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+            <div className="w-12 h-12 bg-red-500/15 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Trash2 className="w-6 h-6 text-red-400" />
+            </div>
+            <h3 className="text-lg font-bold text-white text-center mb-1">Delete Member</h3>
+            <p className="text-slate-400 text-sm text-center mb-6">This action cannot be undone. All member data will be permanently removed.</p>
             <div className="flex gap-3">
-              <button onClick={() => setDeleteId(null)} className="flex-1 bg-slate-700 hover:bg-slate-600 text-white rounded-lg py-2.5 text-sm font-medium transition-colors">Cancel</button>
+              <button onClick={() => setDeleteId(null)} className="flex-1 bg-white/5 hover:bg-white/10 text-white rounded-xl py-2.5 text-sm font-medium transition-all">Cancel</button>
               <button onClick={() => deleteMutation.mutate(deleteId)} disabled={deleteMutation.isPending}
-                className="flex-1 bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white rounded-lg py-2.5 text-sm font-medium transition-colors">
+                className="flex-1 bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white rounded-xl py-2.5 text-sm font-semibold transition-all">
                 {deleteMutation.isPending ? "Deleting..." : "Delete"}
               </button>
             </div>

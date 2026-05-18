@@ -242,6 +242,25 @@ function requirePlatformAdmin(req, res, next) {
 // src/routes/members.ts
 var router2 = Router2();
 router2.use(requireAuth);
+function serializeMember(m) {
+  return {
+    id: m.id,
+    name: m.name,
+    email: m.email,
+    phone: m.phone,
+    membershipType: m.membershipType,
+    membershipExpiry: m.membershipExpiry,
+    status: m.status,
+    joinedAt: m.joinedAt,
+    workoutPlanId: m.workoutPlanId,
+    notes: m.notes,
+    photoUrl: m.photoUrl,
+    qrToken: m.qrToken,
+    emergencyContact: m.emergencyContact,
+    address: m.address,
+    dateOfBirth: m.dateOfBirth
+  };
+}
 router2.get("/", async (req, res) => {
   try {
     const gymId = req.gymId;
@@ -253,20 +272,11 @@ router2.get("/", async (req, res) => {
     if (status) members = members.filter((m) => m.status === status);
     if (search) {
       const s = search.toLowerCase();
-      members = members.filter((m) => m.name.toLowerCase().includes(s) || m.email.toLowerCase().includes(s) || m.phone.includes(s));
+      members = members.filter(
+        (m) => m.name.toLowerCase().includes(s) || m.email.toLowerCase().includes(s) || m.phone.includes(s)
+      );
     }
-    res.json(members.map((m) => ({
-      id: m.id,
-      name: m.name,
-      email: m.email,
-      phone: m.phone,
-      membershipType: m.membershipType,
-      membershipExpiry: m.membershipExpiry,
-      status: m.status,
-      joinedAt: m.joinedAt,
-      workoutPlanId: m.workoutPlanId,
-      notes: m.notes
-    })));
+    res.json(members.map(serializeMember));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
@@ -275,11 +285,12 @@ router2.get("/", async (req, res) => {
 router2.post("/", async (req, res) => {
   try {
     const gymId = req.gymId;
-    const { name, email, phone, membershipType, membershipExpiry, workoutPlanId, notes } = req.body;
+    const { name, email, phone, membershipType, membershipExpiry, workoutPlanId, notes, emergencyContact, address } = req.body;
     if (!name || !email || !phone || !membershipType || !membershipExpiry) {
       res.status(400).json({ error: "Missing required fields" });
       return;
     }
+    const qrToken = `GF-${gymId}-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
     const [member] = await db2.insert(membersTable).values({
       gymId,
       name,
@@ -288,20 +299,12 @@ router2.post("/", async (req, res) => {
       membershipType,
       membershipExpiry,
       workoutPlanId: workoutPlanId ?? null,
-      notes: notes ?? null
+      notes: notes ?? null,
+      emergencyContact: emergencyContact ?? null,
+      address: address ?? null,
+      qrToken
     }).returning();
-    res.status(201).json({
-      id: member.id,
-      name: member.name,
-      email: member.email,
-      phone: member.phone,
-      membershipType: member.membershipType,
-      membershipExpiry: member.membershipExpiry,
-      status: member.status,
-      joinedAt: member.joinedAt,
-      workoutPlanId: member.workoutPlanId,
-      notes: member.notes
-    });
+    res.status(201).json(serializeMember(member));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
@@ -318,18 +321,7 @@ router2.get("/:id", async (req, res) => {
       res.status(404).json({ error: "Member not found" });
       return;
     }
-    res.json({
-      id: member.id,
-      name: member.name,
-      email: member.email,
-      phone: member.phone,
-      membershipType: member.membershipType,
-      membershipExpiry: member.membershipExpiry,
-      status: member.status,
-      joinedAt: member.joinedAt,
-      workoutPlanId: member.workoutPlanId,
-      notes: member.notes
-    });
+    res.json(serializeMember(member));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
@@ -346,29 +338,13 @@ router2.patch("/:id", async (req, res) => {
       res.status(404).json({ error: "Member not found" });
       return;
     }
-    const { name, email, phone, membershipType, membershipExpiry, status, workoutPlanId, notes } = req.body;
+    const allowed = ["name", "email", "phone", "membershipType", "membershipExpiry", "status", "workoutPlanId", "notes", "photoUrl", "emergencyContact", "address", "dateOfBirth"];
     const updates = {};
-    if (name !== void 0) updates.name = name;
-    if (email !== void 0) updates.email = email;
-    if (phone !== void 0) updates.phone = phone;
-    if (membershipType !== void 0) updates.membershipType = membershipType;
-    if (membershipExpiry !== void 0) updates.membershipExpiry = membershipExpiry;
-    if (status !== void 0) updates.status = status;
-    if (workoutPlanId !== void 0) updates.workoutPlanId = workoutPlanId;
-    if (notes !== void 0) updates.notes = notes;
+    for (const key of allowed) {
+      if (req.body[key] !== void 0) updates[key] = req.body[key];
+    }
     const [updated] = await db2.update(membersTable).set(updates).where(and2(eq2(membersTable.id, id), eq2(membersTable.gymId, gymId))).returning();
-    res.json({
-      id: updated.id,
-      name: updated.name,
-      email: updated.email,
-      phone: updated.phone,
-      membershipType: updated.membershipType,
-      membershipExpiry: updated.membershipExpiry,
-      status: updated.status,
-      joinedAt: updated.joinedAt,
-      workoutPlanId: updated.workoutPlanId,
-      notes: updated.notes
-    });
+    res.json(serializeMember(updated));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
@@ -735,42 +711,50 @@ var workout_plans_default = router5;
 
 // src/routes/branding.ts
 import { Router as Router6 } from "express";
-import { db as db6, brandingTable } from "@workspace/db";
+import { db as db6, brandingTable, gymsTable as gymsTable2 } from "@workspace/db";
 import { eq as eq6 } from "drizzle-orm";
 var router6 = Router6();
 router6.use(requireAuth);
+function serializeBranding(b) {
+  return {
+    id: b.id,
+    gymName: b.gymName,
+    tagline: b.tagline,
+    logoUrl: b.logoUrl,
+    bannerUrl: b.bannerUrl,
+    thumbnailUrl: b.thumbnailUrl,
+    faviconUrl: b.faviconUrl,
+    primaryColor: b.primaryColor,
+    secondaryColor: b.secondaryColor,
+    accentColor: b.accentColor,
+    sidebarColor: b.sidebarColor,
+    cardColor: b.cardColor,
+    buttonColor: b.buttonColor,
+    themeName: b.themeName,
+    headingFont: b.headingFont,
+    bodyFont: b.bodyFont,
+    address: b.address,
+    phone: b.phone,
+    email: b.email,
+    website: b.website,
+    customCss: b.customCss
+  };
+}
 router6.get("/", async (req, res) => {
   try {
     const gymId = req.gymId;
-    let branding = await db6.query.brandingTable.findFirst({
-      where: eq6(brandingTable.gymId, gymId)
-    });
+    let branding = await db6.query.brandingTable.findFirst({ where: eq6(brandingTable.gymId, gymId) });
     if (!branding) {
-      const { gymsTable: gymsTable3 } = await import("@workspace/db");
-      const gym = await db6.query.gymsTable.findFirst({ where: eq6(gymsTable3.id, gymId) });
+      const gym = await db6.query.gymsTable.findFirst({ where: eq6(gymsTable2.id, gymId) });
       const [created] = await db6.insert(brandingTable).values({
         gymId,
         gymName: gym?.name ?? "My Gym",
         primaryColor: "#f97316",
-        secondaryColor: "#1e293b"
+        secondaryColor: "#0f172a"
       }).returning();
       branding = created;
     }
-    res.json({
-      id: branding.id,
-      gymName: branding.gymName,
-      tagline: branding.tagline,
-      logoUrl: branding.logoUrl,
-      bannerUrl: branding.bannerUrl,
-      primaryColor: branding.primaryColor,
-      secondaryColor: branding.secondaryColor,
-      accentColor: branding.accentColor,
-      themeName: branding.themeName,
-      address: branding.address,
-      phone: branding.phone,
-      email: branding.email,
-      website: branding.website
-    });
+    res.json(serializeBranding(branding));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
@@ -780,30 +764,41 @@ router6.put("/", async (req, res) => {
   try {
     const gymId = req.gymId;
     const existing = await db6.query.brandingTable.findFirst({ where: eq6(brandingTable.gymId, gymId) });
-    const updates = req.body;
+    const ALLOWED_FIELDS = [
+      "gymName",
+      "tagline",
+      "logoUrl",
+      "bannerUrl",
+      "thumbnailUrl",
+      "faviconUrl",
+      "primaryColor",
+      "secondaryColor",
+      "accentColor",
+      "sidebarColor",
+      "cardColor",
+      "buttonColor",
+      "themeName",
+      "headingFont",
+      "bodyFont",
+      "address",
+      "phone",
+      "email",
+      "website",
+      "customCss"
+    ];
+    const updates = {};
+    for (const field of ALLOWED_FIELDS) {
+      if (req.body[field] !== void 0) updates[field] = req.body[field];
+    }
     let branding;
     if (!existing) {
-      const [created] = await db6.insert(brandingTable).values({ gymId, ...updates }).returning();
+      const [created] = await db6.insert(brandingTable).values({ gymId, gymName: "My Gym", primaryColor: "#f97316", secondaryColor: "#0f172a", ...updates }).returning();
       branding = created;
     } else {
       const [updated] = await db6.update(brandingTable).set(updates).where(eq6(brandingTable.gymId, gymId)).returning();
       branding = updated;
     }
-    res.json({
-      id: branding.id,
-      gymName: branding.gymName,
-      tagline: branding.tagline,
-      logoUrl: branding.logoUrl,
-      bannerUrl: branding.bannerUrl,
-      primaryColor: branding.primaryColor,
-      secondaryColor: branding.secondaryColor,
-      accentColor: branding.accentColor,
-      themeName: branding.themeName,
-      address: branding.address,
-      phone: branding.phone,
-      email: branding.email,
-      website: branding.website
-    });
+    res.json(serializeBranding(branding));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
@@ -813,33 +808,34 @@ var branding_default = router6;
 
 // src/routes/dashboard.ts
 import { Router as Router7 } from "express";
-import { db as db7, membersTable as membersTable3, attendanceTable as attendanceTable2, paymentsTable as paymentsTable2, workoutPlansTable as workoutPlansTable2 } from "@workspace/db";
+import { db as db7, membersTable as membersTable3, attendanceTable as attendanceTable2, paymentsTable as paymentsTable2, workoutPlansTable as workoutPlansTable2, gymsTable as gymsTable3 } from "@workspace/db";
 import { eq as eq7, and as and6 } from "drizzle-orm";
 var router7 = Router7();
 router7.use(requireAuth);
 router7.get("/stats", async (req, res) => {
   try {
     const gymId = req.gymId;
-    const members = await db7.query.membersTable.findMany({ where: eq7(membersTable3.gymId, gymId) });
-    const payments = await db7.query.paymentsTable.findMany({ where: eq7(paymentsTable2.gymId, gymId) });
-    const workoutPlans = await db7.query.workoutPlansTable.findMany({ where: eq7(workoutPlansTable2.gymId, gymId) });
+    const [members, payments, workoutPlans, gym] = await Promise.all([
+      db7.query.membersTable.findMany({ where: eq7(membersTable3.gymId, gymId) }),
+      db7.query.paymentsTable.findMany({ where: eq7(paymentsTable2.gymId, gymId) }),
+      db7.query.workoutPlansTable.findMany({ where: eq7(workoutPlansTable2.gymId, gymId) }),
+      db7.query.gymsTable.findFirst({ where: eq7(gymsTable3.id, gymId) })
+    ]);
     const now = /* @__PURE__ */ new Date();
     const startOfDay = new Date(now);
     startOfDay.setHours(0, 0, 0, 0);
     const endOfDay = new Date(now);
     endOfDay.setHours(23, 59, 59, 999);
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const todayAttendance = await db7.query.attendanceTable.findMany({
-      where: eq7(attendanceTable2.gymId, gymId)
-    });
-    const todayCount = todayAttendance.filter((a) => a.checkInAt >= startOfDay && a.checkInAt <= endOfDay).length;
+    const allAttendance = await db7.query.attendanceTable.findMany({ where: eq7(attendanceTable2.gymId, gymId) });
+    const todayCount = allAttendance.filter((a) => a.checkInAt >= startOfDay && a.checkInAt <= endOfDay).length;
     const totalMembers = members.length;
     const activeMembers = members.filter((m) => m.status === "active").length;
     const expiredMembers = members.filter((m) => m.status === "expired").length;
     const newMembersThisMonth = members.filter((m) => m.joinedAt >= startOfMonth).length;
     const paidPayments = payments.filter((p) => p.status === "paid" && p.paidAt && p.paidAt >= startOfMonth);
     const monthlyRevenue = paidPayments.reduce((sum, p) => sum + Number(p.amount), 0);
-    const pendingPayments = payments.filter((p) => p.status === "pending" || p.status === "overdue").reduce((sum, p) => sum + Number(p.amount), 0);
+    const pendingPayments = payments.filter((p) => p.status !== "paid").reduce((sum, p) => sum + Number(p.amount), 0);
     res.json({
       totalMembers,
       activeMembers,
@@ -848,7 +844,8 @@ router7.get("/stats", async (req, res) => {
       monthlyRevenue,
       pendingPayments,
       totalWorkoutPlans: workoutPlans.length,
-      newMembersThisMonth
+      newMembersThisMonth,
+      memberJoinCode: gym?.memberJoinCode ?? null
     });
   } catch (err) {
     console.error(err);
@@ -873,10 +870,7 @@ router7.get("/expiring-memberships", async (req, res) => {
       phone: m.phone,
       membershipType: m.membershipType,
       membershipExpiry: m.membershipExpiry,
-      status: m.status,
-      joinedAt: m.joinedAt,
-      workoutPlanId: m.workoutPlanId,
-      notes: m.notes
+      status: m.status
     })));
   } catch (err) {
     console.error(err);
@@ -893,7 +887,7 @@ router7.get("/revenue-chart", async (req, res) => {
     const result = [];
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const month = d.toLocaleString("default", { month: "short", year: "numeric" });
+      const month = d.toLocaleString("default", { month: "short", year: "2-digit" });
       const start = new Date(d.getFullYear(), d.getMonth(), 1);
       const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
       const revenue = payments.filter((p) => p.paidAt && p.paidAt >= start && p.paidAt <= end).reduce((sum, p) => sum + Number(p.amount), 0);
@@ -933,7 +927,7 @@ var dashboard_default = router7;
 // src/routes/platform-admin.ts
 import { Router as Router8 } from "express";
 import bcrypt2 from "bcryptjs";
-import { db as db8, platformAdminsTable, gymsTable as gymsTable2, accessCodesTable as accessCodesTable2, gymSubscriptionsTable } from "@workspace/db";
+import { db as db8, platformAdminsTable, gymsTable as gymsTable4, accessCodesTable as accessCodesTable2, gymSubscriptionsTable } from "@workspace/db";
 import { eq as eq8 } from "drizzle-orm";
 init_jwt();
 var router8 = Router8();
@@ -1000,7 +994,7 @@ router8.patch("/gyms/:id", async (req, res) => {
     if (status !== void 0) updates.status = status;
     if (plan !== void 0) updates.plan = plan;
     if (name !== void 0) updates.name = name;
-    const [updated] = await db8.update(gymsTable2).set(updates).where(eq8(gymsTable2.id, id)).returning();
+    const [updated] = await db8.update(gymsTable4).set(updates).where(eq8(gymsTable4.id, id)).returning();
     if (!updated) {
       res.status(404).json({ error: "Gym not found" });
       return;
