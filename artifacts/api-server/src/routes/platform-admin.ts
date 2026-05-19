@@ -1,7 +1,10 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
-import { db, platformAdminsTable, gymsTable, gymUsersTable, accessCodesTable, gymSubscriptionsTable } from "@workspace/db";
-import { eq, count } from "drizzle-orm";
+import {
+  db, platformAdminsTable, gymsTable, accessCodesTable,
+  gymSubscriptionsTable, membersTable,
+} from "@workspace/db";
+import { eq } from "drizzle-orm";
 import { requirePlatformAdmin } from "../middlewares/auth.js";
 import { signPlatformAdminToken } from "../lib/jwt.js";
 
@@ -10,23 +13,14 @@ const router = Router();
 router.post("/auth/bootstrap", async (req, res) => {
   try {
     const existing = await db.query.platformAdminsTable.findFirst();
-    if (existing) {
-      res.status(409).json({ error: "Platform admin already exists" });
-      return;
-    }
+    if (existing) { res.status(409).json({ error: "Platform admin already exists" }); return; }
     const { email, password, name } = req.body as { email: string; password: string; name?: string };
-    if (!email || !password) {
-      res.status(400).json({ error: "Email and password required" });
-      return;
-    }
+    if (!email || !password) { res.status(400).json({ error: "Email and password required" }); return; }
     const passwordHash = await bcrypt.hash(password, 10);
     const [admin] = await db.insert(platformAdminsTable).values({ email, passwordHash, name: name ?? "Platform Admin" }).returning();
     const token = signPlatformAdminToken({ adminId: admin.id, email: admin.email, role: "platform_admin", gymId: 0 });
     res.status(201).json({ token, admin: { id: admin.id, email: admin.email, name: admin.name } });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
-  }
+  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
 });
 
 router.post("/auth/login", async (req, res) => {
@@ -38,10 +32,7 @@ router.post("/auth/login", async (req, res) => {
     if (!valid) { res.status(401).json({ error: "Invalid credentials" }); return; }
     const token = signPlatformAdminToken({ adminId: admin.id, email: admin.email, role: "platform_admin", gymId: 0 });
     res.json({ token, admin: { id: admin.id, email: admin.email, name: admin.name } });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
-  }
+  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
 });
 
 router.use(requirePlatformAdmin);
@@ -50,41 +41,45 @@ router.get("/gyms", async (req, res) => {
   try {
     const gyms = await db.query.gymsTable.findMany({ orderBy: (t, { desc }) => [desc(t.createdAt)] });
     const result = await Promise.all(gyms.map(async g => {
-      const members = await db.query.membersTable?.findMany?.({ where: eq((await import("@workspace/db")).membersTable.gymId, g.id) }).catch(() => []);
-      return { ...g, memberCount: members?.length ?? 0 };
+      const members = await db.query.membersTable.findMany({ where: eq(membersTable.gymId, g.id) });
+      const activeSub = await db.query.gymSubscriptionsTable.findFirst({
+        where: eq(gymSubscriptionsTable.gymId, g.id),
+        orderBy: (t, { desc }) => [desc(t.createdAt)],
+      });
+      return {
+        id: g.id, name: g.name, slug: g.slug, plan: g.plan, status: g.status,
+        memberJoinCode: g.memberJoinCode, memberLimit: g.memberLimit,
+        subscriptionExpiry: g.subscriptionExpiry, createdAt: g.createdAt,
+        memberCount: members.length,
+        activeMembers: members.filter(m => m.status === "active").length,
+        latestSub: activeSub ? { plan: activeSub.plan, endDate: activeSub.endDate, status: activeSub.status } : null,
+      };
     }));
     res.json(result);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
-  }
+  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
 });
 
 router.patch("/gyms/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const { status, plan, name } = req.body;
+    const { status, plan, name, memberLimit, subscriptionExpiry } = req.body;
     const updates: Partial<typeof gymsTable.$inferInsert> = {};
     if (status !== undefined) updates.status = status;
     if (plan !== undefined) updates.plan = plan;
     if (name !== undefined) updates.name = name;
+    if (memberLimit !== undefined) updates.memberLimit = memberLimit === "" ? null : Number(memberLimit);
+    if (subscriptionExpiry !== undefined) updates.subscriptionExpiry = subscriptionExpiry || null;
     const [updated] = await db.update(gymsTable).set(updates).where(eq(gymsTable.id, id)).returning();
     if (!updated) { res.status(404).json({ error: "Gym not found" }); return; }
     res.json(updated);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
-  }
+  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
 });
 
 router.get("/access-codes", async (req, res) => {
   try {
     const codes = await db.query.accessCodesTable.findMany({ orderBy: (t, { desc }) => [desc(t.createdAt)] });
     res.json(codes);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
-  }
+  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
 });
 
 router.post("/access-codes", async (req, res) => {
@@ -92,16 +87,13 @@ router.post("/access-codes", async (req, res) => {
     const { label } = req.body as { label?: string };
     function generateCode(): string {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      let part = () => { let s = ""; for (let i=0;i<4;i++) s+=chars[Math.floor(Math.random()*chars.length)]; return s; };
+      const part = () => { let s = ""; for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)]; return s; };
       return `${part()}-${part()}`;
     }
     const code = generateCode();
     const [created] = await db.insert(accessCodesTable).values({ code, label: label ?? null }).returning();
     res.status(201).json(created);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
-  }
+  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
 });
 
 router.delete("/access-codes/:id", async (req, res) => {
@@ -109,46 +101,51 @@ router.delete("/access-codes/:id", async (req, res) => {
     const id = Number(req.params.id);
     await db.delete(accessCodesTable).where(eq(accessCodesTable.id, id));
     res.status(204).send();
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
-  }
+  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
 });
 
 router.get("/subscriptions", async (req, res) => {
   try {
     const subs = await db.query.gymSubscriptionsTable.findMany({ orderBy: (t, { desc }) => [desc(t.createdAt)] });
-    res.json(subs);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
-  }
+    const withGym = await Promise.all(subs.map(async s => {
+      const gym = await db.query.gymsTable.findFirst({ where: eq(gymsTable.id, s.gymId) });
+      return { ...s, gymName: gym?.name ?? "Unknown" };
+    }));
+    res.json(withGym);
+  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
 });
 
 router.post("/subscriptions", async (req, res) => {
   try {
     const { gymId, plan, startDate, endDate, notes } = req.body;
-    const [sub] = await db.insert(gymSubscriptionsTable).values({ gymId, plan, startDate, endDate, notes: notes ?? null }).returning();
+    if (!gymId || !plan || !startDate || !endDate) {
+      res.status(400).json({ error: "gymId, plan, startDate, endDate required" });
+      return;
+    }
+    const [sub] = await db.insert(gymSubscriptionsTable).values({
+      gymId: Number(gymId), plan, startDate, endDate, notes: notes ?? null,
+    }).returning();
+    // Also update gym's subscriptionExpiry
+    await db.update(gymsTable).set({ subscriptionExpiry: endDate, plan }).where(eq(gymsTable.id, Number(gymId)));
     res.status(201).json(sub);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
-  }
+  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
 });
 
 router.get("/stats", async (req, res) => {
   try {
-    const gyms = await db.query.gymsTable.findMany();
+    const [gyms, codes, allMembers] = await Promise.all([
+      db.query.gymsTable.findMany(),
+      db.query.accessCodesTable.findMany(),
+      db.query.membersTable.findMany(),
+    ]);
     const totalGyms = gyms.length;
     const activeGyms = gyms.filter(g => g.status === "active").length;
     const suspendedGyms = gyms.filter(g => g.status === "suspended").length;
-    const codes = await db.query.accessCodesTable.findMany();
     const unusedCodes = codes.filter(c => !c.used && c.active).length;
-    res.json({ totalGyms, activeGyms, suspendedGyms, unusedCodes });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
-  }
+    const totalMembers = allMembers.length;
+    const activeMembers = allMembers.filter(m => m.status === "active").length;
+    res.json({ totalGyms, activeGyms, suspendedGyms, unusedCodes, totalMembers, activeMembers });
+  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
 });
 
 export default router;

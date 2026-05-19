@@ -153,8 +153,8 @@ router.post("/signup/member", async (req, res) => {
     const expiry = /* @__PURE__ */ new Date();
     expiry.setMonth(expiry.getMonth() + 1);
     const expiryStr = expiry.toISOString().split("T")[0];
-    const { membersTable: membersTable4 } = await import("@workspace/db");
-    await db.insert(membersTable4).values({ gymId: gym.id, name, email: email.toLowerCase().trim(), phone: "", membershipType: "basic", membershipExpiry: expiryStr });
+    const { membersTable: membersTable5 } = await import("@workspace/db");
+    await db.insert(membersTable5).values({ gymId: gym.id, name, email: email.toLowerCase().trim(), phone: "", membershipType: "basic", membershipExpiry: expiryStr });
     const token = signGymToken({ userId: user.id, gymId: gym.id, email: user.email, role: user.role });
     res.status(201).json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, gymId: gym.id } });
   } catch (err) {
@@ -507,9 +507,9 @@ router4.post("/", async (req, res) => {
       res.status(400).json({ error: "memberId, amount, dueDate required" });
       return;
     }
-    const { membersTable: membersTable4 } = await import("@workspace/db");
+    const { membersTable: membersTable5 } = await import("@workspace/db");
     const member = await db4.query.membersTable.findFirst({
-      where: and4(eq4(membersTable4.id, memberId), eq4(paymentsTable.gymId, gymId))
+      where: and4(eq4(membersTable5.id, memberId), eq4(paymentsTable.gymId, gymId))
     });
     const memberName = member?.name ?? "Unknown";
     const [payment] = await db4.insert(paymentsTable).values({
@@ -913,8 +913,8 @@ router7.get("/attendance-chart", async (req, res) => {
       const end = new Date(d);
       end.setHours(23, 59, 59, 999);
       const date = d.toISOString().split("T")[0];
-      const count2 = records.filter((r) => r.checkInAt >= start && r.checkInAt <= end).length;
-      result.push({ date, count: count2 });
+      const count = records.filter((r) => r.checkInAt >= start && r.checkInAt <= end).length;
+      result.push({ date, count });
     }
     res.json(result);
   } catch (err) {
@@ -927,7 +927,14 @@ var dashboard_default = router7;
 // src/routes/platform-admin.ts
 import { Router as Router8 } from "express";
 import bcrypt2 from "bcryptjs";
-import { db as db8, platformAdminsTable, gymsTable as gymsTable4, accessCodesTable as accessCodesTable2, gymSubscriptionsTable } from "@workspace/db";
+import {
+  db as db8,
+  platformAdminsTable,
+  gymsTable as gymsTable4,
+  accessCodesTable as accessCodesTable2,
+  gymSubscriptionsTable,
+  membersTable as membersTable4
+} from "@workspace/db";
 import { eq as eq8 } from "drizzle-orm";
 init_jwt();
 var router8 = Router8();
@@ -977,8 +984,25 @@ router8.get("/gyms", async (req, res) => {
   try {
     const gyms = await db8.query.gymsTable.findMany({ orderBy: (t, { desc }) => [desc(t.createdAt)] });
     const result = await Promise.all(gyms.map(async (g) => {
-      const members = await db8.query.membersTable?.findMany?.({ where: eq8((await import("@workspace/db")).membersTable.gymId, g.id) }).catch(() => []);
-      return { ...g, memberCount: members?.length ?? 0 };
+      const members = await db8.query.membersTable.findMany({ where: eq8(membersTable4.gymId, g.id) });
+      const activeSub = await db8.query.gymSubscriptionsTable.findFirst({
+        where: eq8(gymSubscriptionsTable.gymId, g.id),
+        orderBy: (t, { desc }) => [desc(t.createdAt)]
+      });
+      return {
+        id: g.id,
+        name: g.name,
+        slug: g.slug,
+        plan: g.plan,
+        status: g.status,
+        memberJoinCode: g.memberJoinCode,
+        memberLimit: g.memberLimit,
+        subscriptionExpiry: g.subscriptionExpiry,
+        createdAt: g.createdAt,
+        memberCount: members.length,
+        activeMembers: members.filter((m) => m.status === "active").length,
+        latestSub: activeSub ? { plan: activeSub.plan, endDate: activeSub.endDate, status: activeSub.status } : null
+      };
     }));
     res.json(result);
   } catch (err) {
@@ -989,11 +1013,13 @@ router8.get("/gyms", async (req, res) => {
 router8.patch("/gyms/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const { status, plan, name } = req.body;
+    const { status, plan, name, memberLimit, subscriptionExpiry } = req.body;
     const updates = {};
     if (status !== void 0) updates.status = status;
     if (plan !== void 0) updates.plan = plan;
     if (name !== void 0) updates.name = name;
+    if (memberLimit !== void 0) updates.memberLimit = memberLimit === "" ? null : Number(memberLimit);
+    if (subscriptionExpiry !== void 0) updates.subscriptionExpiry = subscriptionExpiry || null;
     const [updated] = await db8.update(gymsTable4).set(updates).where(eq8(gymsTable4.id, id)).returning();
     if (!updated) {
       res.status(404).json({ error: "Gym not found" });
@@ -1018,7 +1044,7 @@ router8.post("/access-codes", async (req, res) => {
   try {
     let generateCode2 = function() {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      let part = () => {
+      const part = () => {
         let s = "";
         for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
         return s;
@@ -1048,7 +1074,11 @@ router8.delete("/access-codes/:id", async (req, res) => {
 router8.get("/subscriptions", async (req, res) => {
   try {
     const subs = await db8.query.gymSubscriptionsTable.findMany({ orderBy: (t, { desc }) => [desc(t.createdAt)] });
-    res.json(subs);
+    const withGym = await Promise.all(subs.map(async (s) => {
+      const gym = await db8.query.gymsTable.findFirst({ where: eq8(gymsTable4.id, s.gymId) });
+      return { ...s, gymName: gym?.name ?? "Unknown" };
+    }));
+    res.json(withGym);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
@@ -1057,7 +1087,18 @@ router8.get("/subscriptions", async (req, res) => {
 router8.post("/subscriptions", async (req, res) => {
   try {
     const { gymId, plan, startDate, endDate, notes } = req.body;
-    const [sub] = await db8.insert(gymSubscriptionsTable).values({ gymId, plan, startDate, endDate, notes: notes ?? null }).returning();
+    if (!gymId || !plan || !startDate || !endDate) {
+      res.status(400).json({ error: "gymId, plan, startDate, endDate required" });
+      return;
+    }
+    const [sub] = await db8.insert(gymSubscriptionsTable).values({
+      gymId: Number(gymId),
+      plan,
+      startDate,
+      endDate,
+      notes: notes ?? null
+    }).returning();
+    await db8.update(gymsTable4).set({ subscriptionExpiry: endDate, plan }).where(eq8(gymsTable4.id, Number(gymId)));
     res.status(201).json(sub);
   } catch (err) {
     console.error(err);
@@ -1066,19 +1107,91 @@ router8.post("/subscriptions", async (req, res) => {
 });
 router8.get("/stats", async (req, res) => {
   try {
-    const gyms = await db8.query.gymsTable.findMany();
+    const [gyms, codes, allMembers] = await Promise.all([
+      db8.query.gymsTable.findMany(),
+      db8.query.accessCodesTable.findMany(),
+      db8.query.membersTable.findMany()
+    ]);
     const totalGyms = gyms.length;
     const activeGyms = gyms.filter((g) => g.status === "active").length;
     const suspendedGyms = gyms.filter((g) => g.status === "suspended").length;
-    const codes = await db8.query.accessCodesTable.findMany();
     const unusedCodes = codes.filter((c) => !c.used && c.active).length;
-    res.json({ totalGyms, activeGyms, suspendedGyms, unusedCodes });
+    const totalMembers = allMembers.length;
+    const activeMembers = allMembers.filter((m) => m.status === "active").length;
+    res.json({ totalGyms, activeGyms, suspendedGyms, unusedCodes, totalMembers, activeMembers });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
 var platform_admin_default = router8;
+
+// src/routes/notifications.ts
+import { Router as Router9 } from "express";
+import { db as db9, notificationSettingsTable } from "@workspace/db";
+import { eq as eq9 } from "drizzle-orm";
+var router9 = Router9();
+router9.use(requireAuth);
+var DEFAULT_TEMPLATES = {
+  paymentTemplate: "Hi {name}, your payment of {amount} is due on {dueDate}. Please visit the gym to renew your membership.",
+  expiryTemplate: "Hi {name}, your membership expires on {expiryDate} ({daysLeft} days left). Contact us to renew!",
+  welcomeTemplate: "Welcome to our gym, {name}! Your membership is active until {expiryDate}. Great to have you!"
+};
+router9.get("/", async (req, res) => {
+  try {
+    const gymId = req.gymId;
+    let settings = await db9.query.notificationSettingsTable.findFirst({
+      where: eq9(notificationSettingsTable.gymId, gymId)
+    });
+    if (!settings) {
+      const [created] = await db9.insert(notificationSettingsTable).values({ gymId, ...DEFAULT_TEMPLATES }).returning();
+      settings = created;
+    }
+    res.json(settings);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+router9.put("/", async (req, res) => {
+  try {
+    const gymId = req.gymId;
+    const existing = await db9.query.notificationSettingsTable.findFirst({
+      where: eq9(notificationSettingsTable.gymId, gymId)
+    });
+    const ALLOWED = [
+      "twilioAccountSid",
+      "twilioAuthToken",
+      "whatsappNumber",
+      "paymentReminderEnabled",
+      "expiryReminderEnabled",
+      "welcomeMessageEnabled",
+      "overdueAlertEnabled",
+      "paymentReminderDays",
+      "expiryReminderDays",
+      "paymentTemplate",
+      "expiryTemplate",
+      "welcomeTemplate"
+    ];
+    const updates = {};
+    for (const key of ALLOWED) {
+      if (req.body[key] !== void 0) updates[key] = req.body[key];
+    }
+    let settings;
+    if (!existing) {
+      const [created] = await db9.insert(notificationSettingsTable).values({ gymId, ...DEFAULT_TEMPLATES, ...updates }).returning();
+      settings = created;
+    } else {
+      const [updated] = await db9.update(notificationSettingsTable).set(updates).where(eq9(notificationSettingsTable.gymId, gymId)).returning();
+      settings = updated;
+    }
+    res.json(settings);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+var notifications_default = router9;
 
 // src/index.ts
 var app = express();
@@ -1096,6 +1209,7 @@ app.use("/api/workout-plans", workout_plans_default);
 app.use("/api/branding", branding_default);
 app.use("/api/dashboard", dashboard_default);
 app.use("/api/platform-admin", platform_admin_default);
+app.use("/api/notifications", notifications_default);
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`API server running on port ${PORT}`);
 });

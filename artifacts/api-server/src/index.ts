@@ -8,6 +8,7 @@ import workoutPlansRouter from "./routes/workout-plans.js";
 import brandingRouter from "./routes/branding.js";
 import dashboardRouter from "./routes/dashboard.js";
 import platformAdminRouter from "./routes/platform-admin.js";
+import notificationsRouter from "./routes/notifications.js";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 8080;
@@ -27,6 +28,7 @@ app.use("/api/workout-plans", workoutPlansRouter);
 app.use("/api/branding", brandingRouter);
 app.use("/api/dashboard", dashboardRouter);
 app.use("/api/platform-admin", platformAdminRouter);
+app.use("/api/notifications", notificationsRouter);
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`API server running on port ${PORT}`);

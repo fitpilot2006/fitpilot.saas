@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
 import { Route, Switch, Redirect } from "wouter";
-import { getToken, getUser, getPaToken } from "./lib/auth.js";
+import { getToken, getPaToken } from "./lib/auth.js";
 import Layout from "./components/Layout.js";
 import LoginPage from "./pages/LoginPage.js";
 import SignupGymPage from "./pages/SignupGymPage.js";
@@ -11,6 +10,8 @@ import AttendancePage from "./pages/AttendancePage.js";
 import PaymentsPage from "./pages/PaymentsPage.js";
 import WorkoutPlansPage from "./pages/WorkoutPlansPage.js";
 import BrandingPage from "./pages/BrandingPage.js";
+import StaffPage from "./pages/StaffPage.js";
+import NotificationsPage from "./pages/NotificationsPage.js";
 import PlatformAdminLoginPage from "./pages/platform/PlatformAdminLoginPage.js";
 import PlatformAdminDashboard from "./pages/platform/PlatformAdminDashboard.js";
 
@@ -24,6 +25,16 @@ function PlatformAdminRoute({ children }: { children: React.ReactNode }) {
   const token = getPaToken();
   if (!token) return <Redirect to="/platform-admin" />;
   return <>{children}</>;
+}
+
+function GymPage({ component: Component }: { component: React.ComponentType }) {
+  return (
+    <PrivateRoute>
+      <Layout>
+        <Component />
+      </Layout>
+    </PrivateRoute>
+  );
 }
 
 export default function App() {
@@ -54,57 +65,16 @@ export default function App() {
         }}
       </Route>
 
-      <Route path="/dashboard">
-        <PrivateRoute>
-          <Layout>
-            <DashboardPage />
-          </Layout>
-        </PrivateRoute>
-      </Route>
+      <Route path="/dashboard"><GymPage component={DashboardPage} /></Route>
+      <Route path="/members"><GymPage component={MembersPage} /></Route>
+      <Route path="/attendance"><GymPage component={AttendancePage} /></Route>
+      <Route path="/payments"><GymPage component={PaymentsPage} /></Route>
+      <Route path="/workout-plans"><GymPage component={WorkoutPlansPage} /></Route>
+      <Route path="/staff"><GymPage component={StaffPage} /></Route>
+      <Route path="/branding"><GymPage component={BrandingPage} /></Route>
+      <Route path="/notifications"><GymPage component={NotificationsPage} /></Route>
 
-      <Route path="/members">
-        <PrivateRoute>
-          <Layout>
-            <MembersPage />
-          </Layout>
-        </PrivateRoute>
-      </Route>
-
-      <Route path="/attendance">
-        <PrivateRoute>
-          <Layout>
-            <AttendancePage />
-          </Layout>
-        </PrivateRoute>
-      </Route>
-
-      <Route path="/payments">
-        <PrivateRoute>
-          <Layout>
-            <PaymentsPage />
-          </Layout>
-        </PrivateRoute>
-      </Route>
-
-      <Route path="/workout-plans">
-        <PrivateRoute>
-          <Layout>
-            <WorkoutPlansPage />
-          </Layout>
-        </PrivateRoute>
-      </Route>
-
-      <Route path="/branding">
-        <PrivateRoute>
-          <Layout>
-            <BrandingPage />
-          </Layout>
-        </PrivateRoute>
-      </Route>
-
-      <Route>
-        <Redirect to="/dashboard" />
-      </Route>
+      <Route><Redirect to="/dashboard" /></Route>
     </Switch>
   );
 }
