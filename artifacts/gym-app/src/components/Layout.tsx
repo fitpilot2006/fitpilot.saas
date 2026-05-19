@@ -2,7 +2,8 @@ import { Link, useLocation } from "wouter";
 import { clearAuth, getUser } from "../lib/auth.js";
 import {
   LayoutDashboard, Users, Calendar, CreditCard, Dumbbell, Palette,
-  LogOut, Menu, X, Bell, ChevronRight, QrCode, MessageSquare, Zap,
+  LogOut, Menu, X, Bell, ChevronRight, MessageSquare, Zap,
+  AlertTriangle, CheckCircle,
 } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -20,6 +21,7 @@ const navItems = [
 ];
 
 interface DashboardStats { pendingPayments: number; expiredMembers: number; }
+interface Branding { gymName: string; logoUrl: string | null; primaryColor: string; sidebarColor: string | null; }
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -30,10 +32,20 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const { data: stats } = useQuery<DashboardStats>({
     queryKey: ["dashboard-stats"],
     queryFn: () => api.get("/dashboard/stats"),
-    staleTime: 60_000,
+    staleTime: 30_000,
+    refetchInterval: 30_000,
   });
 
-  const alertCount = (stats?.expiredMembers ?? 0) > 0 ? 1 : 0;
+  const { data: branding } = useQuery<Branding>({
+    queryKey: ["branding"],
+    queryFn: () => api.get("/branding"),
+    staleTime: 300_000,
+  });
+
+  const alertCount = (stats?.expiredMembers ?? 0) + (stats?.pendingPayments ? 1 : 0);
+  const primary = branding?.primaryColor ?? "#f97316";
+  const sidebarBg = branding?.sidebarColor ?? "#0a0f1e";
+  const gymName = branding?.gymName ?? "GymFlow HQ";
 
   function handleLogout() {
     clearAuth();
@@ -41,25 +53,46 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   }
 
   const SidebarContent = () => (
-    <div className="flex flex-col h-full bg-gradient-to-b from-slate-900 to-slate-950">
-      {/* Logo */}
-      <div className="px-5 py-5 border-b border-white/5">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-orange-500 flex items-center justify-center shadow-lg shadow-orange-500/30">
-            <Dumbbell className="text-white w-4 h-4" />
+    <div className="flex flex-col h-full" style={{ background: sidebarBg }}>
+      {/* Gym Logo & Name */}
+      <div className="px-4 py-5 border-b border-white/5">
+        <div className="flex items-center gap-3">
+          {branding?.logoUrl ? (
+            <img
+              src={branding.logoUrl}
+              alt={gymName}
+              className="w-9 h-9 rounded-xl object-cover flex-shrink-0 shadow-lg"
+              style={{ boxShadow: `0 4px 14px ${primary}30` }}
+            />
+          ) : (
+            <div
+              className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg"
+              style={{ background: primary, boxShadow: `0 4px 14px ${primary}40` }}
+            >
+              <Dumbbell className="text-white w-4.5 h-4.5" />
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-white truncate leading-tight">{gymName}</p>
+            <p className="text-xs text-white/30 mt-0.5">Management</p>
           </div>
-          <span className="text-lg font-bold text-white tracking-tight">GymFlow HQ</span>
         </div>
+
         {user && (
-          <div className="mt-3 px-3 py-2 bg-white/5 rounded-lg">
-            <p className="text-xs text-slate-400 truncate">{user.email}</p>
-            <p className="text-xs text-orange-400 font-medium capitalize mt-0.5">{user.role?.replace("_", " ") ?? "staff"}</p>
+          <div className="mt-3 px-3 py-2.5 rounded-xl bg-white/5 border border-white/5">
+            <p className="text-xs text-white/50 truncate leading-tight">{user.email}</p>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" />
+              <p className="text-xs font-medium capitalize" style={{ color: primary }}>
+                {user.role?.replace("_", " ") ?? "staff"}
+              </p>
+            </div>
           </div>
         )}
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
+      <nav className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto scrollbar-none">
         {navItems.map(({ href, label, icon: Icon }) => {
           const active = location === href || (href !== "/dashboard" && location.startsWith(href));
           return (
@@ -69,31 +102,51 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               onClick={() => setMobileOpen(false)}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 group ${
                 active
-                  ? "bg-orange-500 text-white shadow-lg shadow-orange-500/20"
-                  : "text-slate-400 hover:bg-white/5 hover:text-white"
+                  ? "text-white shadow-lg"
+                  : "text-white/40 hover:bg-white/5 hover:text-white/80"
               }`}
+              style={active ? { background: `${primary}22`, color: "white" } : {}}
             >
-              <Icon className={`w-4 h-4 flex-shrink-0 ${active ? "text-white" : "text-slate-500 group-hover:text-white"}`} />
+              <div
+                className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 transition-all ${
+                  active ? "" : "bg-white/5 group-hover:bg-white/10"
+                }`}
+                style={active ? { background: primary, boxShadow: `0 4px 10px ${primary}40` } : {}}
+              >
+                <Icon className="w-3.5 h-3.5" style={active ? { color: "white" } : {}} />
+              </div>
               <span className="flex-1 truncate">{label}</span>
-              {active && <ChevronRight className="w-3.5 h-3.5 opacity-60" />}
+              {active && (
+                <div className="w-1.5 h-1.5 rounded-full bg-white/60 flex-shrink-0" />
+              )}
             </Link>
           );
         })}
       </nav>
 
-      {/* Bottom */}
-      <div className="px-3 py-4 border-t border-white/5 space-y-1">
-        {stats && (stats.pendingPayments > 0 || stats.expiredMembers > 0) && (
-          <div className="px-3 py-2.5 bg-yellow-500/10 border border-yellow-500/20 rounded-xl mb-3">
-            <p className="text-xs text-yellow-400 font-medium">⚠ Alerts</p>
-            {stats.expiredMembers > 0 && <p className="text-xs text-slate-400 mt-0.5">{stats.expiredMembers} expired memberships</p>}
+      {/* Alerts + Logout */}
+      <div className="px-3 py-4 border-t border-white/5 space-y-2">
+        {stats && (stats.expiredMembers > 0 || stats.pendingPayments > 0) && (
+          <div className="px-3 py-2.5 bg-amber-500/10 border border-amber-500/20 rounded-xl">
+            <div className="flex items-center gap-2 mb-1">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+              <p className="text-xs text-amber-400 font-semibold">Alerts</p>
+            </div>
+            {stats.expiredMembers > 0 && (
+              <p className="text-xs text-white/40">{stats.expiredMembers} expired memberships</p>
+            )}
+            {stats.pendingPayments > 0 && (
+              <p className="text-xs text-white/40">Pending revenue outstanding</p>
+            )}
           </div>
         )}
         <button
           onClick={handleLogout}
-          className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-red-500/10 hover:text-red-400 transition-all w-full"
+          className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/40 hover:bg-red-500/10 hover:text-red-400 transition-all w-full group"
         >
-          <LogOut className="w-4 h-4" />
+          <div className="w-7 h-7 rounded-lg bg-white/5 group-hover:bg-red-500/15 flex items-center justify-center flex-shrink-0 transition-colors">
+            <LogOut className="w-3.5 h-3.5" />
+          </div>
           Sign out
         </button>
       </div>
@@ -111,10 +164,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <aside className="relative flex flex-col w-60 h-full shadow-2xl">
+          <aside className="relative flex flex-col w-64 h-full shadow-2xl">
             <button
               onClick={() => setMobileOpen(false)}
-              className="absolute top-4 right-4 z-10 text-slate-400 hover:text-white bg-white/5 rounded-lg p-1"
+              className="absolute top-4 right-4 z-10 text-white/40 hover:text-white bg-white/5 rounded-lg p-1.5 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -126,16 +179,23 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {/* Main content */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top header */}
-        <header className="flex items-center justify-between px-4 lg:px-6 py-3 bg-slate-900/80 backdrop-blur border-b border-white/5 flex-shrink-0">
+        <header className="flex items-center justify-between px-4 lg:px-6 py-3 bg-slate-900/60 backdrop-blur-xl border-b border-white/5 flex-shrink-0">
           <div className="flex items-center gap-3">
-            <button onClick={() => setMobileOpen(true)} className="lg:hidden text-slate-400 hover:text-white p-1">
+            <button
+              onClick={() => setMobileOpen(true)}
+              className="lg:hidden text-white/40 hover:text-white p-1.5 hover:bg-white/5 rounded-lg transition-colors"
+            >
               <Menu className="w-5 h-5" />
             </button>
             <div className="lg:hidden flex items-center gap-2">
-              <div className="w-6 h-6 rounded bg-orange-500 flex items-center justify-center">
-                <Dumbbell className="text-white w-3.5 h-3.5" />
-              </div>
-              <span className="font-bold text-white text-sm">GymFlow HQ</span>
+              {branding?.logoUrl ? (
+                <img src={branding.logoUrl} alt={gymName} className="w-6 h-6 rounded-lg object-cover" />
+              ) : (
+                <div className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ background: primary }}>
+                  <Dumbbell className="text-white w-3.5 h-3.5" />
+                </div>
+              )}
+              <span className="font-bold text-white text-sm truncate max-w-32">{gymName}</span>
             </div>
           </div>
 
@@ -143,42 +203,46 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <div className="relative">
               <button
                 onClick={() => setNotifOpen(!notifOpen)}
-                className="relative p-2 text-slate-400 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+                className="relative p-2 text-white/40 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
               >
                 <Bell className="w-4 h-4" />
                 {alertCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full" />
                 )}
               </button>
+
               {notifOpen && (
-                <div className="absolute right-0 top-full mt-2 w-72 bg-slate-800 border border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden">
+                <div className="absolute right-0 top-full mt-2 w-72 bg-slate-800 border border-white/10 rounded-2xl shadow-2xl z-50 overflow-hidden">
                   <div className="p-3 border-b border-white/5 flex items-center justify-between">
                     <p className="text-sm font-semibold text-white">Notifications</p>
-                    <button onClick={() => setNotifOpen(false)} className="text-slate-500 hover:text-white p-0.5">
+                    <button onClick={() => setNotifOpen(false)} className="text-white/30 hover:text-white p-1 rounded-lg transition-colors">
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                  <div className="p-2 space-y-1 max-h-72 overflow-y-auto">
+                  <div className="p-2 space-y-1 max-h-64 overflow-y-auto">
                     {stats && stats.expiredMembers > 0 && (
-                      <div className="flex gap-2 p-2.5 hover:bg-white/5 rounded-lg cursor-pointer">
-                        <div className="w-2 h-2 rounded-full bg-red-400 mt-1.5 flex-shrink-0" />
+                      <div className="flex gap-2.5 p-2.5 hover:bg-white/5 rounded-xl cursor-pointer transition-colors">
+                        <AlertTriangle className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />
                         <div>
                           <p className="text-xs text-white font-medium">{stats.expiredMembers} expired memberships</p>
-                          <p className="text-xs text-slate-500 mt-0.5">Renew to keep members active</p>
+                          <p className="text-xs text-white/40 mt-0.5">Renew to keep members active</p>
                         </div>
                       </div>
                     )}
                     {stats && stats.pendingPayments > 0 && (
-                      <div className="flex gap-2 p-2.5 hover:bg-white/5 rounded-lg cursor-pointer">
-                        <div className="w-2 h-2 rounded-full bg-amber-400 mt-1.5 flex-shrink-0" />
+                      <div className="flex gap-2.5 p-2.5 hover:bg-white/5 rounded-xl cursor-pointer transition-colors">
+                        <CreditCard className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
                         <div>
-                          <p className="text-xs text-white font-medium">Pending payments outstanding</p>
-                          <p className="text-xs text-slate-500 mt-0.5">Review the payments page</p>
+                          <p className="text-xs text-white font-medium">Pending revenue outstanding</p>
+                          <p className="text-xs text-white/40 mt-0.5">Review the payments page</p>
                         </div>
                       </div>
                     )}
                     {(!stats || (stats.expiredMembers === 0 && stats.pendingPayments === 0)) && (
-                      <p className="text-xs text-slate-500 text-center py-4">All clear! No alerts.</p>
+                      <div className="flex flex-col items-center py-6 text-center gap-2">
+                        <CheckCircle className="w-6 h-6 text-emerald-400" />
+                        <p className="text-xs text-white/40">All clear — no alerts!</p>
+                      </div>
                     )}
                   </div>
                 </div>

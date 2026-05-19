@@ -98,11 +98,20 @@ export default function PaymentsPage() {
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: typeof form }) =>
       api.patch(`/payments/${id}`, { ...data, amount: Number(data.amount) }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["payments"] }); closeModal(); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["payments"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      qc.invalidateQueries({ queryKey: ["revenue-chart"] });
+      closeModal();
+    },
   });
   const markPaidMutation = useMutation({
     mutationFn: (id: number) => api.patch(`/payments/${id}`, { status: "paid", paidAt: new Date().toISOString() }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["payments"] }); qc.invalidateQueries({ queryKey: ["dashboard-stats"] }); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["payments"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      qc.invalidateQueries({ queryKey: ["revenue-chart"] });
+    },
   });
 
   function openAdd() { setForm(emptyForm); setEditing(null); setModal("add"); }
