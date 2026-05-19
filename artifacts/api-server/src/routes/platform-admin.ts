@@ -20,7 +20,11 @@ router.post("/auth/bootstrap", async (req, res) => {
     const [admin] = await db.insert(platformAdminsTable).values({ email, passwordHash, name: name ?? "Platform Admin" }).returning();
     const token = signPlatformAdminToken({ adminId: admin.id, email: admin.email, role: "platform_admin", gymId: 0 });
     res.status(201).json({ token, admin: { id: admin.id, email: admin.email, name: admin.name } });
-  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[bootstrap]", msg);
+    res.status(500).json({ error: msg });
+  }
 });
 
 router.post("/auth/login", async (req, res) => {
@@ -32,7 +36,11 @@ router.post("/auth/login", async (req, res) => {
     if (!valid) { res.status(401).json({ error: "Invalid credentials" }); return; }
     const token = signPlatformAdminToken({ adminId: admin.id, email: admin.email, role: "platform_admin", gymId: 0 });
     res.json({ token, admin: { id: admin.id, email: admin.email, name: admin.name } });
-  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[login]", msg);
+    res.status(500).json({ error: msg });
+  }
 });
 
 router.use(requirePlatformAdmin);
@@ -56,7 +64,7 @@ router.get("/gyms", async (req, res) => {
       };
     }));
     res.json(result);
-  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
+  } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[gyms]", msg); res.status(500).json({ error: msg }); }
 });
 
 router.patch("/gyms/:id", async (req, res) => {
@@ -72,14 +80,14 @@ router.patch("/gyms/:id", async (req, res) => {
     const [updated] = await db.update(gymsTable).set(updates).where(eq(gymsTable.id, id)).returning();
     if (!updated) { res.status(404).json({ error: "Gym not found" }); return; }
     res.json(updated);
-  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
+  } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[gyms patch]", msg); res.status(500).json({ error: msg }); }
 });
 
 router.get("/access-codes", async (req, res) => {
   try {
     const codes = await db.query.accessCodesTable.findMany({ orderBy: (t, { desc }) => [desc(t.createdAt)] });
     res.json(codes);
-  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
+  } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[access-codes]", msg); res.status(500).json({ error: msg }); }
 });
 
 router.post("/access-codes", async (req, res) => {
@@ -93,7 +101,7 @@ router.post("/access-codes", async (req, res) => {
     const code = generateCode();
     const [created] = await db.insert(accessCodesTable).values({ code, label: label ?? null }).returning();
     res.status(201).json(created);
-  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
+  } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[access-codes post]", msg); res.status(500).json({ error: msg }); }
 });
 
 router.delete("/access-codes/:id", async (req, res) => {
@@ -101,7 +109,7 @@ router.delete("/access-codes/:id", async (req, res) => {
     const id = Number(req.params.id);
     await db.delete(accessCodesTable).where(eq(accessCodesTable.id, id));
     res.status(204).send();
-  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
+  } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[access-codes delete]", msg); res.status(500).json({ error: msg }); }
 });
 
 router.get("/subscriptions", async (req, res) => {
@@ -112,7 +120,7 @@ router.get("/subscriptions", async (req, res) => {
       return { ...s, gymName: gym?.name ?? "Unknown" };
     }));
     res.json(withGym);
-  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
+  } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[subscriptions]", msg); res.status(500).json({ error: msg }); }
 });
 
 router.post("/subscriptions", async (req, res) => {
@@ -125,10 +133,9 @@ router.post("/subscriptions", async (req, res) => {
     const [sub] = await db.insert(gymSubscriptionsTable).values({
       gymId: Number(gymId), plan, startDate, endDate, notes: notes ?? null,
     }).returning();
-    // Also update gym's subscriptionExpiry
     await db.update(gymsTable).set({ subscriptionExpiry: endDate, plan }).where(eq(gymsTable.id, Number(gymId)));
     res.status(201).json(sub);
-  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
+  } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[subscriptions post]", msg); res.status(500).json({ error: msg }); }
 });
 
 router.get("/stats", async (req, res) => {
@@ -145,7 +152,7 @@ router.get("/stats", async (req, res) => {
     const totalMembers = allMembers.length;
     const activeMembers = allMembers.filter(m => m.status === "active").length;
     res.json({ totalGyms, activeGyms, suspendedGyms, unusedCodes, totalMembers, activeMembers });
-  } catch (err) { console.error(err); res.status(500).json({ error: "Internal server error" }); }
+  } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[stats]", msg); res.status(500).json({ error: msg }); }
 });
 
 export default router;
