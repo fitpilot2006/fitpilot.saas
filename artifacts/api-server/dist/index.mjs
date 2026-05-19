@@ -811,7 +811,7 @@ var branding_default = router6;
 // src/routes/dashboard.ts
 import { Router as Router7 } from "express";
 import { db as db7, membersTable as membersTable3, attendanceTable as attendanceTable2, paymentsTable as paymentsTable2, workoutPlansTable as workoutPlansTable2, gymsTable as gymsTable3 } from "@workspace/db";
-import { eq as eq7, and as and6 } from "drizzle-orm";
+import { eq as eq7 } from "drizzle-orm";
 var router7 = Router7();
 router7.use(requireAuth);
 router7.get("/stats", async (req, res) => {
@@ -835,8 +835,8 @@ router7.get("/stats", async (req, res) => {
     const activeMembers = members.filter((m) => m.status === "active").length;
     const expiredMembers = members.filter((m) => m.status === "expired").length;
     const newMembersThisMonth = members.filter((m) => m.joinedAt >= startOfMonth).length;
-    const paidPayments = payments.filter((p) => p.status === "paid" && p.paidAt && p.paidAt >= startOfMonth);
-    const monthlyRevenue = paidPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const thisMonthPayments = payments.filter((p) => p.createdAt >= startOfMonth);
+    const monthlyRevenue = thisMonthPayments.reduce((sum, p) => sum + Number(p.amount), 0);
     const pendingPayments = payments.filter((p) => p.status !== "paid").reduce((sum, p) => sum + Number(p.amount), 0);
     res.json({
       totalMembers,
@@ -883,7 +883,7 @@ router7.get("/revenue-chart", async (req, res) => {
   try {
     const gymId = req.gymId;
     const payments = await db7.query.paymentsTable.findMany({
-      where: and6(eq7(paymentsTable2.gymId, gymId), eq7(paymentsTable2.status, "paid"))
+      where: eq7(paymentsTable2.gymId, gymId)
     });
     const now = /* @__PURE__ */ new Date();
     const result = [];
@@ -892,7 +892,7 @@ router7.get("/revenue-chart", async (req, res) => {
       const month = d.toLocaleString("default", { month: "short", year: "2-digit" });
       const start = new Date(d.getFullYear(), d.getMonth(), 1);
       const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
-      const revenue = payments.filter((p) => p.paidAt && p.paidAt >= start && p.paidAt <= end).reduce((sum, p) => sum + Number(p.amount), 0);
+      const revenue = payments.filter((p) => p.createdAt >= start && p.createdAt <= end).reduce((sum, p) => sum + Number(p.amount), 0);
       result.push({ month, revenue });
     }
     res.json(result);
@@ -935,7 +935,8 @@ import {
   gymsTable as gymsTable4,
   accessCodesTable as accessCodesTable2,
   gymSubscriptionsTable,
-  membersTable as membersTable4
+  membersTable as membersTable4,
+  gymApplicationsTable
 } from "@workspace/db";
 import { eq as eq8 } from "drizzle-orm";
 init_jwt();
@@ -1118,10 +1119,11 @@ router8.post("/subscriptions", async (req, res) => {
 });
 router8.get("/stats", async (req, res) => {
   try {
-    const [gyms, codes, allMembers] = await Promise.all([
+    const [gyms, codes, allMembers, applications] = await Promise.all([
       db8.query.gymsTable.findMany(),
       db8.query.accessCodesTable.findMany(),
-      db8.query.membersTable.findMany()
+      db8.query.membersTable.findMany(),
+      db8.query.gymApplicationsTable.findMany()
     ]);
     const totalGyms = gyms.length;
     const activeGyms = gyms.filter((g) => g.status === "active").length;
@@ -1129,10 +1131,77 @@ router8.get("/stats", async (req, res) => {
     const unusedCodes = codes.filter((c) => !c.used && c.active).length;
     const totalMembers = allMembers.length;
     const activeMembers = allMembers.filter((m) => m.status === "active").length;
-    res.json({ totalGyms, activeGyms, suspendedGyms, unusedCodes, totalMembers, activeMembers });
+    const pendingApplications = applications.filter((a) => a.status === "pending").length;
+    res.json({ totalGyms, activeGyms, suspendedGyms, unusedCodes, totalMembers, activeMembers, pendingApplications });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("[stats]", msg);
+    res.status(500).json({ error: msg });
+  }
+});
+router8.get("/applications", async (req, res) => {
+  try {
+    const apps = await db8.query.gymApplicationsTable.findMany({
+      orderBy: (t, { desc }) => [desc(t.createdAt)]
+    });
+    res.json(apps);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[applications get]", msg);
+    res.status(500).json({ error: msg });
+  }
+});
+router8.patch("/applications/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await db8.query.gymApplicationsTable.findFirst({
+      where: eq8(gymApplicationsTable.id, id)
+    });
+    if (!existing) {
+      res.status(404).json({ error: "Application not found" });
+      return;
+    }
+    const { action, assignedExpiry, assignedMemberLimit, rejectionReason, planRequest } = req.body;
+    if (action === "approve") {
+      let generateCode2 = function() {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        const part = () => {
+          let s = "";
+          for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+          return s;
+        };
+        return `${part()}-${part()}`;
+      };
+      var generateCode = generateCode2;
+      const code = generateCode2();
+      await db8.insert(accessCodesTable2).values({
+        code,
+        label: `${existing.gymName} \u2014 ${existing.ownerName}`
+      });
+      const [updated] = await db8.update(gymApplicationsTable).set({
+        status: "approved",
+        assignedAccessCode: code,
+        assignedExpiry: assignedExpiry ?? null,
+        assignedMemberLimit: assignedMemberLimit ? Number(assignedMemberLimit) : null
+      }).where(eq8(gymApplicationsTable.id, id)).returning();
+      res.json(updated);
+    } else if (action === "reject") {
+      const [updated] = await db8.update(gymApplicationsTable).set({
+        status: "rejected",
+        rejectionReason: rejectionReason ?? null
+      }).where(eq8(gymApplicationsTable.id, id)).returning();
+      res.json(updated);
+    } else {
+      const updates = {};
+      if (assignedExpiry !== void 0) updates.assignedExpiry = assignedExpiry;
+      if (assignedMemberLimit !== void 0) updates.assignedMemberLimit = Number(assignedMemberLimit);
+      if (planRequest !== void 0) updates.planRequest = planRequest;
+      const [updated] = await db8.update(gymApplicationsTable).set(updates).where(eq8(gymApplicationsTable.id, id)).returning();
+      res.json(updated);
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[applications patch]", msg);
     res.status(500).json({ error: msg });
   }
 });
@@ -1240,6 +1309,37 @@ router10.post("/", requireAuth, upload.single("file"), (req, res) => {
 });
 var upload_default = router10;
 
+// src/routes/gym-applications.ts
+import { Router as Router11 } from "express";
+import { db as db10 } from "@workspace/db";
+import { gymApplicationsTable as gymApplicationsTable2 } from "@workspace/db";
+var router11 = Router11();
+router11.post("/", async (req, res) => {
+  try {
+    const { gymName, ownerName, phone, countryCode, email, address, planRequest, notes } = req.body;
+    if (!gymName || !ownerName || !phone || !email) {
+      res.status(400).json({ error: "gymName, ownerName, phone, email required" });
+      return;
+    }
+    const [app2] = await db10.insert(gymApplicationsTable2).values({
+      gymName: gymName.trim(),
+      ownerName: ownerName.trim(),
+      phone: phone.trim(),
+      countryCode: (countryCode ?? "+1").trim(),
+      email: email.trim().toLowerCase(),
+      address: address ? address.trim() : null,
+      planRequest: planRequest ?? "starter",
+      notes: notes ? notes.trim() : null
+    }).returning();
+    res.status(201).json({ id: app2.id, message: "Application submitted. The platform admin will review it shortly." });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[gym-applications post]", msg);
+    res.status(500).json({ error: msg });
+  }
+});
+var gym_applications_default = router11;
+
 // src/index.ts
 var __dirname = path2.dirname(fileURLToPath(import.meta.url));
 var app = express();
@@ -1261,6 +1361,7 @@ app.use("/api/dashboard", dashboard_default);
 app.use("/api/platform-admin", platform_admin_default);
 app.use("/api/notifications", notifications_default);
 app.use("/api/upload", upload_default);
+app.use("/api/gym-applications", gym_applications_default);
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`API server running on port ${PORT}`);
 });

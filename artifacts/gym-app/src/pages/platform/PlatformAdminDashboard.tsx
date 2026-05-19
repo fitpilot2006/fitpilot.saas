@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Shield, LogOut, Building2, Key, Plus, Trash2, Ban, CheckCircle,
-  Users, Activity, TrendingUp, Clock, Settings, ChevronRight,
-  Edit3, X, Calendar, Hash, AlertCircle,
+  Users, Activity, TrendingUp, Clock, Calendar, Hash, AlertCircle,
+  Edit3, X, ChevronRight, Send, FileText,
 } from "lucide-react";
 import { clearPaAuth, getPaUser } from "../../lib/auth.js";
 import { api } from "../../lib/api.js";
@@ -16,20 +16,24 @@ interface Gym {
   memberCount: number; activeMembers: number;
   latestSub: { plan: string; endDate: string; status: string } | null;
 }
-
 interface AccessCode {
   id: number; code: string; label: string | null;
   active: boolean; used: boolean; usedAt: string | null; createdAt: string;
 }
-
 interface PlatformStats {
   totalGyms: number; activeGyms: number; suspendedGyms: number;
   unusedCodes: number; totalMembers: number; activeMembers: number;
+  pendingApplications: number;
 }
-
 interface Subscription {
   id: number; gymId: number; gymName: string; plan: string;
   startDate: string; endDate: string; status: string; notes: string | null; createdAt: string;
+}
+interface GymApplication {
+  id: number; gymName: string; ownerName: string; phone: string; countryCode: string;
+  email: string; address: string | null; planRequest: string | null; notes: string | null;
+  status: string; assignedAccessCode: string | null; assignedExpiry: string | null;
+  assignedMemberLimit: number | null; rejectionReason: string | null; createdAt: string;
 }
 
 const PLANS = ["starter", "basic", "pro", "enterprise"];
@@ -56,72 +60,76 @@ function StatCard({ label, value, sub, color }: { label: string; value: number |
   );
 }
 
+type TabKey = "overview" | "gyms" | "codes" | "subscriptions" | "applications";
+
 export default function PlatformAdminDashboard() {
   const qc = useQueryClient();
   const paUser = getPaUser();
-  const [tab, setTab] = useState<"overview" | "gyms" | "codes" | "subscriptions">("overview");
+  const [tab, setTab] = useState<TabKey>("overview");
   const [codeLabel, setCodeLabel] = useState("");
   const [editGym, setEditGym] = useState<Gym | null>(null);
   const [editForm, setEditForm] = useState({ plan: "", memberLimit: "", subscriptionExpiry: "", status: "" });
   const [subModal, setSubModal] = useState<Gym | null>(null);
   const [subForm, setSubForm] = useState({ plan: "pro", startDate: new Date().toISOString().split("T")[0], endDate: addMonths(1), notes: "" });
+  const [approveModal, setApproveModal] = useState<GymApplication | null>(null);
+  const [approveForm, setApproveForm] = useState({ assignedExpiry: "", assignedMemberLimit: "" });
+  const [rejectModal, setRejectModal] = useState<GymApplication | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
 
   const { data: stats } = useQuery<PlatformStats>({
     queryKey: ["pa-stats"],
     queryFn: () => api.get("/platform-admin/stats", true),
     refetchInterval: 60_000,
   });
-
   const { data: gyms = [], isLoading: gymsLoading } = useQuery<Gym[]>({
     queryKey: ["pa-gyms"],
     queryFn: () => api.get("/platform-admin/gyms", true),
   });
-
   const { data: codes = [], isLoading: codesLoading } = useQuery<AccessCode[]>({
     queryKey: ["pa-codes"],
     queryFn: () => api.get("/platform-admin/access-codes", true),
   });
-
   const { data: subscriptions = [] } = useQuery<Subscription[]>({
     queryKey: ["pa-subscriptions"],
     queryFn: () => api.get("/platform-admin/subscriptions", true),
+  });
+  const { data: applications = [], isLoading: appsLoading } = useQuery<GymApplication[]>({
+    queryKey: ["pa-applications"],
+    queryFn: () => api.get("/platform-admin/applications", true),
+    refetchInterval: 60_000,
   });
 
   const toggleGymMutation = useMutation({
     mutationFn: ({ id, status }: { id: number; status: string }) =>
       api.patch(`/platform-admin/gyms/${id}`, { status }, true),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["pa-gyms"] }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["pa-gyms"] }); qc.invalidateQueries({ queryKey: ["pa-stats"] }); },
   });
-
   const updateGymMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: typeof editForm }) =>
-      api.patch(`/platform-admin/gyms/${id}`, {
-        plan: data.plan,
-        memberLimit: data.memberLimit || null,
-        subscriptionExpiry: data.subscriptionExpiry || null,
-        status: data.status,
-      }, true),
+      api.patch(`/platform-admin/gyms/${id}`, { plan: data.plan, memberLimit: data.memberLimit || null, subscriptionExpiry: data.subscriptionExpiry || null, status: data.status }, true),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["pa-gyms"] }); setEditGym(null); },
   });
-
   const createCodeMutation = useMutation({
     mutationFn: () => api.post("/platform-admin/access-codes", { label: codeLabel || null }, true),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["pa-codes"] }); setCodeLabel(""); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["pa-codes"] }); qc.invalidateQueries({ queryKey: ["pa-stats"] }); setCodeLabel(""); },
   });
-
   const deleteCodeMutation = useMutation({
     mutationFn: (id: number) => api.delete(`/platform-admin/access-codes/${id}`, true),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["pa-codes"] }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["pa-codes"] }); qc.invalidateQueries({ queryKey: ["pa-stats"] }); },
   });
-
   const createSubMutation = useMutation({
-    mutationFn: (gymId: number) =>
-      api.post("/platform-admin/subscriptions", { gymId, ...subForm }, true),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["pa-gyms"] });
-      qc.invalidateQueries({ queryKey: ["pa-subscriptions"] });
-      setSubModal(null);
-    },
+    mutationFn: (gymId: number) => api.post("/platform-admin/subscriptions", { gymId, ...subForm }, true),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["pa-gyms"] }); qc.invalidateQueries({ queryKey: ["pa-subscriptions"] }); setSubModal(null); },
+  });
+  const approveAppMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: typeof approveForm }) =>
+      api.patch(`/platform-admin/applications/${id}`, { action: "approve", assignedExpiry: data.assignedExpiry || null, assignedMemberLimit: data.assignedMemberLimit || null }, true),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["pa-applications"] }); qc.invalidateQueries({ queryKey: ["pa-codes"] }); qc.invalidateQueries({ queryKey: ["pa-stats"] }); setApproveModal(null); },
+  });
+  const rejectAppMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: number; reason: string }) =>
+      api.patch(`/platform-admin/applications/${id}`, { action: "reject", rejectionReason: reason }, true),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["pa-applications"] }); qc.invalidateQueries({ queryKey: ["pa-stats"] }); setRejectModal(null); },
   });
 
   function handleLogout() { clearPaAuth(); window.location.href = "/platform-admin"; }
@@ -130,12 +138,17 @@ export default function PlatformAdminDashboard() {
     setEditGym(g);
   }
 
-  const tabs = [
-    { key: "overview" as const, label: "Overview", icon: Activity },
-    { key: "gyms" as const, label: "Gyms", icon: Building2 },
-    { key: "codes" as const, label: "Access Codes", icon: Key },
-    { key: "subscriptions" as const, label: "Subscriptions", icon: Calendar },
+  const pendingApps = applications.filter(a => a.status === "pending");
+
+  const tabs: { key: TabKey; label: string; icon: React.ElementType; badge?: number }[] = [
+    { key: "overview", label: "Overview", icon: Activity },
+    { key: "gyms", label: "Gyms", icon: Building2 },
+    { key: "applications", label: "Applications", icon: FileText, badge: pendingApps.length },
+    { key: "codes", label: "Access Codes", icon: Key },
+    { key: "subscriptions", label: "Subscriptions", icon: Calendar },
   ];
+
+  const inputCls = "w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-violet-500/50";
 
   return (
     <div className="min-h-screen bg-slate-950">
@@ -150,7 +163,8 @@ export default function PlatformAdminDashboard() {
             {paUser && <span className="text-slate-500 text-xs ml-2">{paUser.email}</span>}
           </div>
         </div>
-        <button onClick={handleLogout} className="flex items-center gap-1.5 text-slate-400 hover:text-red-400 text-sm transition-colors px-3 py-1.5 hover:bg-red-500/10 rounded-lg">
+        <button onClick={handleLogout}
+          className="flex items-center gap-1.5 text-slate-400 hover:text-red-400 text-sm transition-colors px-3 py-1.5 hover:bg-red-500/10 rounded-lg">
           <LogOut className="w-4 h-4" /> Sign out
         </button>
       </header>
@@ -158,33 +172,38 @@ export default function PlatformAdminDashboard() {
       <main className="max-w-7xl mx-auto p-6 space-y-6">
         {/* Stat cards */}
         {stats && (
-          <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-7 gap-3">
             <StatCard label="Total Gyms" value={stats.totalGyms} color="text-white" />
             <StatCard label="Active" value={stats.activeGyms} sub="gyms" color="text-emerald-400" />
             <StatCard label="Suspended" value={stats.suspendedGyms} sub="gyms" color="text-red-400" />
             <StatCard label="Total Members" value={stats.totalMembers} color="text-blue-400" />
             <StatCard label="Active Members" value={stats.activeMembers} color="text-emerald-400" />
             <StatCard label="Unused Codes" value={stats.unusedCodes} color="text-violet-400" />
+            <StatCard label="Pending Apps" value={stats.pendingApplications} color={stats.pendingApplications > 0 ? "text-amber-400" : "text-slate-500"} />
           </div>
         )}
 
         {/* Tab nav */}
-        <div className="flex gap-1 bg-slate-900 border border-white/5 rounded-2xl p-1.5 w-fit">
-          {tabs.map(({ key, label, icon: Icon }) => (
+        <div className="flex flex-wrap gap-1 bg-slate-900 border border-white/5 rounded-2xl p-1.5 w-fit">
+          {tabs.map(({ key, label, icon: Icon, badge }) => (
             <button key={key} onClick={() => setTab(key)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
+              className={`relative flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
                 tab === key ? "bg-violet-600 text-white shadow-lg shadow-violet-500/25" : "text-slate-400 hover:text-white hover:bg-white/5"
               }`}>
               <Icon className="w-4 h-4" /> {label}
+              {badge != null && badge > 0 && (
+                <span className={`absolute -top-1 -right-1 w-4 h-4 text-xs font-bold flex items-center justify-center rounded-full ${
+                  tab === key ? "bg-white text-violet-700" : "bg-amber-500 text-white"
+                }`}>{badge}</span>
+              )}
             </button>
           ))}
         </div>
 
-        {/* OVERVIEW TAB */}
+        {/* OVERVIEW */}
         {tab === "overview" && (
           <div className="space-y-4">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {/* Recent Gyms */}
               <div className="bg-slate-900 border border-white/5 rounded-2xl p-5">
                 <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-violet-400" /> Recent Gyms
@@ -205,41 +224,37 @@ export default function PlatformAdminDashboard() {
                 </div>
               </div>
 
-              {/* Access Code Stats */}
               <div className="bg-slate-900 border border-white/5 rounded-2xl p-5">
                 <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-                  <Key className="w-4 h-4 text-violet-400" /> Access Codes Overview
+                  <FileText className="w-4 h-4 text-violet-400" /> Pending Applications
+                  {pendingApps.length > 0 && (
+                    <span className="ml-auto text-xs bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full border border-amber-500/25">{pendingApps.length}</span>
+                  )}
                 </h3>
-                <div className="space-y-3">
-                  <div className="grid grid-cols-3 gap-3">
-                    {[
-                      { label: "Total", value: codes.length, color: "text-white" },
-                      { label: "Available", value: codes.filter(c => !c.used && c.active).length, color: "text-emerald-400" },
-                      { label: "Used", value: codes.filter(c => c.used).length, color: "text-slate-400" },
-                    ].map(({ label, value, color }) => (
-                      <div key={label} className="bg-slate-800 rounded-xl p-3 text-center border border-white/5">
-                        <p className={`text-2xl font-bold ${color}`}>{value}</p>
-                        <p className="text-xs text-slate-500 mt-0.5">{label}</p>
+                {pendingApps.length === 0 ? (
+                  <p className="text-slate-600 text-sm text-center py-6">No pending applications</p>
+                ) : (
+                  <div className="space-y-3">
+                    {pendingApps.slice(0, 5).map(app => (
+                      <div key={app.id} className="flex items-center justify-between py-2 border-b border-white/5 last:border-0">
+                        <div>
+                          <p className="text-sm font-medium text-white">{app.gymName}</p>
+                          <p className="text-xs text-slate-500">{app.ownerName} · {app.email}</p>
+                        </div>
+                        <button onClick={() => { setTab("applications"); }}
+                          className="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1 transition-colors">
+                          Review <ChevronRight className="w-3 h-3" />
+                        </button>
                       </div>
                     ))}
                   </div>
-                  <div className="mt-4 space-y-2">
-                    {codes.slice(0, 5).map(c => (
-                      <div key={c.id} className="flex items-center justify-between text-xs border-b border-white/5 pb-2 last:border-0">
-                        <span className="font-mono font-bold text-white">{c.code}</span>
-                        <span className={`px-2 py-0.5 rounded-full ${c.used ? "bg-slate-700 text-slate-400" : "bg-emerald-500/15 text-emerald-400"}`}>
-                          {c.used ? "Used" : "Available"}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                )}
               </div>
             </div>
           </div>
         )}
 
-        {/* GYMS TAB */}
+        {/* GYMS */}
         {tab === "gyms" && (
           <div className="bg-slate-900 border border-white/5 rounded-2xl overflow-hidden">
             {gymsLoading ? (
@@ -296,16 +311,14 @@ export default function PlatformAdminDashboard() {
                             <span className="font-mono text-xs text-slate-400">{g.memberJoinCode ?? "—"}</span>
                           </td>
                           <td className="px-4 py-4 hidden xl:table-cell">
-                            {g.subscriptionExpiry ? (
-                              <span className="text-xs text-slate-300">{formatDate(g.subscriptionExpiry)}</span>
-                            ) : (
-                              <span className="text-xs text-slate-600">Not set</span>
-                            )}
+                            {g.subscriptionExpiry
+                              ? <span className="text-xs text-slate-300">{formatDate(g.subscriptionExpiry)}</span>
+                              : <span className="text-xs text-slate-600">Not set</span>}
                           </td>
                           <td className="px-4 py-4">
-                            <span className={`text-xs font-medium px-2 py-0.5 rounded-full capitalize ${
-                              g.status === "active" ? "text-emerald-400 bg-emerald-500/10" : "text-red-400 bg-red-500/10"
-                            }`}>{g.status}</span>
+                            <span className={`text-xs font-medium px-2 py-0.5 rounded-full capitalize ${g.status === "active" ? "text-emerald-400 bg-emerald-500/10" : "text-red-400 bg-red-500/10"}`}>
+                              {g.status}
+                            </span>
                           </td>
                           <td className="px-4 py-4">
                             <div className="flex items-center justify-end gap-1">
@@ -336,11 +349,96 @@ export default function PlatformAdminDashboard() {
           </div>
         )}
 
-        {/* ACCESS CODES TAB */}
+        {/* APPLICATIONS */}
+        {tab === "applications" && (
+          <div className="space-y-4">
+            {/* Filter tabs */}
+            <div className="flex gap-2 flex-wrap">
+              {["All", "Pending", "Approved", "Rejected"].map(f => {
+                const count = f === "All" ? applications.length : applications.filter(a => a.status === f.toLowerCase()).length;
+                return (
+                  <span key={f} className="text-xs bg-slate-800 border border-white/5 text-slate-400 px-3 py-1.5 rounded-lg">
+                    {f} <span className="text-white font-bold ml-1">{count}</span>
+                  </span>
+                );
+              })}
+            </div>
+
+            {appsLoading ? (
+              <div className="flex items-center justify-center py-16">
+                <div className="animate-spin rounded-full h-6 w-6 border-2 border-violet-500 border-t-transparent" />
+              </div>
+            ) : applications.length === 0 ? (
+              <div className="bg-slate-900 border border-white/5 rounded-2xl py-16 text-center">
+                <Send className="w-8 h-8 text-slate-700 mx-auto mb-3" />
+                <p className="text-slate-500 text-sm">No applications yet</p>
+                <p className="text-slate-600 text-xs mt-1">Applications from the gym signup page will appear here</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {applications.map(app => (
+                  <div key={app.id} className={`bg-slate-900 border rounded-2xl p-5 ${
+                    app.status === "pending" ? "border-amber-500/20" :
+                    app.status === "approved" ? "border-emerald-500/20" :
+                    "border-white/5"
+                  }`}>
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap mb-2">
+                          <h3 className="font-bold text-white text-base">{app.gymName}</h3>
+                          <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold capitalize border ${
+                            app.status === "pending" ? "bg-amber-500/15 text-amber-400 border-amber-500/25" :
+                            app.status === "approved" ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/25" :
+                            "bg-red-500/15 text-red-400 border-red-500/25"
+                          }`}>{app.status}</span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-xs text-slate-400">
+                          <span><span className="text-slate-600">Owner:</span> {app.ownerName}</span>
+                          <span><span className="text-slate-600">Email:</span> {app.email}</span>
+                          <span><span className="text-slate-600">Phone:</span> {app.countryCode} {app.phone}</span>
+                          <span><span className="text-slate-600">Plan:</span> <span className="capitalize">{app.planRequest ?? "starter"}</span></span>
+                          {app.address && <span className="sm:col-span-2"><span className="text-slate-600">Address:</span> {app.address}</span>}
+                          {app.notes && <span className="sm:col-span-2"><span className="text-slate-600">Notes:</span> {app.notes}</span>}
+                          {app.assignedAccessCode && (
+                            <span className="sm:col-span-2">
+                              <span className="text-slate-600">Access Code:</span>{" "}
+                              <span className="font-mono font-bold text-emerald-400 tracking-wider">{app.assignedAccessCode}</span>
+                            </span>
+                          )}
+                          {app.rejectionReason && (
+                            <span className="sm:col-span-2"><span className="text-slate-600">Reason:</span> {app.rejectionReason}</span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-600 mt-2">Applied {formatDate(app.createdAt)}</p>
+                      </div>
+
+                      {app.status === "pending" && (
+                        <div className="flex gap-2 flex-shrink-0">
+                          <button
+                            onClick={() => { setApproveModal(app); setApproveForm({ assignedExpiry: "", assignedMemberLimit: "" }); }}
+                            className="flex items-center gap-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/25 text-emerald-400 text-xs px-3 py-1.5 rounded-xl transition-all font-semibold">
+                            <CheckCircle className="w-3.5 h-3.5" /> Approve
+                          </button>
+                          <button
+                            onClick={() => { setRejectModal(app); setRejectReason(""); }}
+                            className="flex items-center gap-1.5 bg-red-500/15 hover:bg-red-500/25 border border-red-500/25 text-red-400 text-xs px-3 py-1.5 rounded-xl transition-all font-semibold">
+                            <Ban className="w-3.5 h-3.5" /> Reject
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ACCESS CODES */}
         {tab === "codes" && (
           <div className="space-y-4">
             <div className="flex gap-3">
-              <input value={codeLabel} onChange={e => setCodeLabel(e.target.value)} placeholder="Label (optional, e.g. Gym Owner Name)"
+              <input value={codeLabel} onChange={e => setCodeLabel(e.target.value)} placeholder="Label (optional)"
                 className="flex-1 bg-slate-900 border border-white/8 rounded-xl px-4 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-violet-500/50" />
               <button onClick={() => createCodeMutation.mutate()} disabled={createCodeMutation.isPending}
                 className="flex items-center gap-2 bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-violet-500/20">
@@ -401,7 +499,7 @@ export default function PlatformAdminDashboard() {
           </div>
         )}
 
-        {/* SUBSCRIPTIONS TAB */}
+        {/* SUBSCRIPTIONS */}
         {tab === "subscriptions" && (
           <div className="bg-slate-900 border border-white/5 rounded-2xl overflow-hidden">
             {subscriptions.length === 0 ? (
@@ -447,6 +545,8 @@ export default function PlatformAdminDashboard() {
         )}
       </main>
 
+      {/* ── MODALS ── */}
+
       {/* Edit Gym Modal */}
       {editGym && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
@@ -458,25 +558,21 @@ export default function PlatformAdminDashboard() {
             <div className="p-5 space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Plan</label>
-                <select value={editForm.plan} onChange={e => setEditForm(f => ({ ...f, plan: e.target.value }))}
-                  className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-violet-500/50">
+                <select value={editForm.plan} onChange={e => setEditForm(f => ({ ...f, plan: e.target.value }))} className={inputCls}>
                   {PLANS.map(p => <option key={p} value={p} className="capitalize">{p}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Member Limit <span className="normal-case text-slate-600">(leave empty for unlimited)</span></label>
-                <input type="number" value={editForm.memberLimit} onChange={e => setEditForm(f => ({ ...f, memberLimit: e.target.value }))} placeholder="e.g. 100"
-                  className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-violet-500/50" />
+                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Member Limit <span className="normal-case text-slate-600">(empty = unlimited)</span></label>
+                <input type="number" value={editForm.memberLimit} onChange={e => setEditForm(f => ({ ...f, memberLimit: e.target.value }))} placeholder="e.g. 100" className={inputCls} />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Subscription Expiry</label>
-                <input type="date" value={editForm.subscriptionExpiry} onChange={e => setEditForm(f => ({ ...f, subscriptionExpiry: e.target.value }))}
-                  className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-violet-500/50" />
+                <input type="date" value={editForm.subscriptionExpiry} onChange={e => setEditForm(f => ({ ...f, subscriptionExpiry: e.target.value }))} className={inputCls} />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Status</label>
-                <select value={editForm.status} onChange={e => setEditForm(f => ({ ...f, status: e.target.value }))}
-                  className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-violet-500/50">
+                <select value={editForm.status} onChange={e => setEditForm(f => ({ ...f, status: e.target.value }))} className={inputCls}>
                   <option value="active">Active</option>
                   <option value="suspended">Suspended</option>
                 </select>
@@ -493,7 +589,7 @@ export default function PlatformAdminDashboard() {
         </div>
       )}
 
-      {/* Grant Subscription Modal */}
+      {/* Subscription Modal */}
       {subModal && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-md shadow-2xl">
@@ -504,45 +600,102 @@ export default function PlatformAdminDashboard() {
             <div className="p-5 space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Plan</label>
-                <select value={subForm.plan} onChange={e => setSubForm(f => ({ ...f, plan: e.target.value }))}
-                  className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-violet-500/50">
+                <select value={subForm.plan} onChange={e => setSubForm(f => ({ ...f, plan: e.target.value }))} className={inputCls}>
                   {PLANS.map(p => <option key={p} value={p} className="capitalize">{p}</option>)}
                 </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Quick Duration</label>
-                <div className="flex gap-2 flex-wrap">
-                  {SUB_DURATIONS.map(({ label, months }) => (
-                    <button key={months} type="button"
-                      onClick={() => setSubForm(f => ({ ...f, startDate: new Date().toISOString().split("T")[0], endDate: addMonths(months) }))}
-                      className="px-3 py-1.5 bg-slate-800 hover:bg-violet-600 border border-white/8 hover:border-violet-500 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition-all">
-                      {label}
-                    </button>
-                  ))}
-                </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Start Date</label>
-                  <input type="date" value={subForm.startDate} onChange={e => setSubForm(f => ({ ...f, startDate: e.target.value }))}
-                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-violet-500/50" />
+                  <input type="date" value={subForm.startDate} onChange={e => setSubForm(f => ({ ...f, startDate: e.target.value }))} className={inputCls} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">End Date</label>
-                  <input type="date" value={subForm.endDate} onChange={e => setSubForm(f => ({ ...f, endDate: e.target.value }))}
-                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-violet-500/50" />
+                  <input type="date" value={subForm.endDate} onChange={e => setSubForm(f => ({ ...f, endDate: e.target.value }))} className={inputCls} />
                 </div>
+              </div>
+              <div className="flex gap-2 flex-wrap">
+                {SUB_DURATIONS.map(d => (
+                  <button key={d.label} onClick={() => setSubForm(f => ({ ...f, endDate: addMonths(d.months) }))}
+                    className="text-xs bg-white/5 hover:bg-violet-500/15 text-slate-400 hover:text-violet-400 border border-white/5 hover:border-violet-500/25 px-3 py-1.5 rounded-lg transition-all">
+                    {d.label}
+                  </button>
+                ))}
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Notes</label>
-                <input type="text" value={subForm.notes} onChange={e => setSubForm(f => ({ ...f, notes: e.target.value }))} placeholder="Optional notes"
-                  className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-violet-500/50" />
+                <input type="text" value={subForm.notes} onChange={e => setSubForm(f => ({ ...f, notes: e.target.value }))} placeholder="Optional note" className={inputCls} />
               </div>
               <div className="flex gap-3 pt-2">
                 <button onClick={() => setSubModal(null)} className="flex-1 bg-white/5 hover:bg-white/10 text-white rounded-xl py-2.5 text-sm transition-all">Cancel</button>
                 <button onClick={() => createSubMutation.mutate(subModal.id)} disabled={createSubMutation.isPending}
                   className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl py-2.5 text-sm font-semibold transition-all">
                   {createSubMutation.isPending ? "Granting..." : "Grant Subscription"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Approve Application Modal */}
+      {approveModal && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-md shadow-2xl">
+            <div className="flex items-center justify-between p-5 border-b border-white/5">
+              <div>
+                <h3 className="font-bold text-white">Approve Application</h3>
+                <p className="text-xs text-slate-400 mt-0.5">{approveModal.gymName} — {approveModal.ownerName}</p>
+              </div>
+              <button onClick={() => setApproveModal(null)} className="text-slate-500 hover:text-white p-1 rounded-lg"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div className="bg-emerald-500/8 border border-emerald-500/20 rounded-xl p-3 text-xs text-emerald-400">
+                Approving will automatically generate an access code for this gym.
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Subscription Expiry <span className="normal-case text-slate-600">(optional)</span></label>
+                <input type="date" value={approveForm.assignedExpiry} onChange={e => setApproveForm(f => ({ ...f, assignedExpiry: e.target.value }))} className={inputCls} />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Member Limit <span className="normal-case text-slate-600">(empty = unlimited)</span></label>
+                <input type="number" value={approveForm.assignedMemberLimit} onChange={e => setApproveForm(f => ({ ...f, assignedMemberLimit: e.target.value }))} placeholder="e.g. 100" className={inputCls} />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button onClick={() => setApproveModal(null)} className="flex-1 bg-white/5 hover:bg-white/10 text-white rounded-xl py-2.5 text-sm transition-all">Cancel</button>
+                <button onClick={() => approveAppMutation.mutate({ id: approveModal.id, data: approveForm })} disabled={approveAppMutation.isPending}
+                  className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl py-2.5 text-sm font-semibold transition-all">
+                  {approveAppMutation.isPending ? "Approving..." : "Approve & Generate Code"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reject Application Modal */}
+      {rejectModal && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-md shadow-2xl">
+            <div className="flex items-center justify-between p-5 border-b border-white/5">
+              <div>
+                <h3 className="font-bold text-white">Reject Application</h3>
+                <p className="text-xs text-slate-400 mt-0.5">{rejectModal.gymName} — {rejectModal.ownerName}</p>
+              </div>
+              <button onClick={() => setRejectModal(null)} className="text-slate-500 hover:text-white p-1 rounded-lg"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Reason for Rejection <span className="normal-case text-slate-600">(optional)</span></label>
+                <textarea value={rejectReason} onChange={e => setRejectReason(e.target.value)} rows={3}
+                  className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-600 focus:outline-none focus:border-red-500/50 text-sm resize-none"
+                  placeholder="e.g. Incomplete information, duplicate application..." />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button onClick={() => setRejectModal(null)} className="flex-1 bg-white/5 hover:bg-white/10 text-white rounded-xl py-2.5 text-sm transition-all">Cancel</button>
+                <button onClick={() => rejectAppMutation.mutate({ id: rejectModal.id, reason: rejectReason })} disabled={rejectAppMutation.isPending}
+                  className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-xl py-2.5 text-sm font-semibold transition-all">
+                  {rejectAppMutation.isPending ? "Rejecting..." : "Reject Application"}
                 </button>
               </div>
             </div>

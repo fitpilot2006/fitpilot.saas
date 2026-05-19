@@ -2,7 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import {
   db, platformAdminsTable, gymsTable, accessCodesTable,
-  gymSubscriptionsTable, membersTable,
+  gymSubscriptionsTable, membersTable, gymApplicationsTable,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requirePlatformAdmin } from "../middlewares/auth.js";
@@ -140,10 +140,11 @@ router.post("/subscriptions", async (req, res) => {
 
 router.get("/stats", async (req, res) => {
   try {
-    const [gyms, codes, allMembers] = await Promise.all([
+    const [gyms, codes, allMembers, applications] = await Promise.all([
       db.query.gymsTable.findMany(),
       db.query.accessCodesTable.findMany(),
       db.query.membersTable.findMany(),
+      db.query.gymApplicationsTable.findMany(),
     ]);
     const totalGyms = gyms.length;
     const activeGyms = gyms.filter(g => g.status === "active").length;
@@ -151,8 +152,68 @@ router.get("/stats", async (req, res) => {
     const unusedCodes = codes.filter(c => !c.used && c.active).length;
     const totalMembers = allMembers.length;
     const activeMembers = allMembers.filter(m => m.status === "active").length;
-    res.json({ totalGyms, activeGyms, suspendedGyms, unusedCodes, totalMembers, activeMembers });
+    const pendingApplications = applications.filter(a => a.status === "pending").length;
+    res.json({ totalGyms, activeGyms, suspendedGyms, unusedCodes, totalMembers, activeMembers, pendingApplications });
   } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[stats]", msg); res.status(500).json({ error: msg }); }
+});
+
+// ── GYM APPLICATIONS ──────────────────────────────────────────────────────
+router.get("/applications", async (req, res) => {
+  try {
+    const apps = await db.query.gymApplicationsTable.findMany({
+      orderBy: (t, { desc }) => [desc(t.createdAt)],
+    });
+    res.json(apps);
+  } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[applications get]", msg); res.status(500).json({ error: msg }); }
+});
+
+router.patch("/applications/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await db.query.gymApplicationsTable.findFirst({
+      where: eq(gymApplicationsTable.id, id),
+    });
+    if (!existing) { res.status(404).json({ error: "Application not found" }); return; }
+
+    const { action, assignedExpiry, assignedMemberLimit, rejectionReason, planRequest } = req.body;
+
+    if (action === "approve") {
+      // Generate an access code for this application
+      function generateCode(): string {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        const part = () => { let s = ""; for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)]; return s; };
+        return `${part()}-${part()}`;
+      }
+      const code = generateCode();
+      // Insert into access_codes table
+      await db.insert(accessCodesTable).values({
+        code,
+        label: `${existing.gymName} — ${existing.ownerName}`,
+      });
+      // Update application status
+      const [updated] = await db.update(gymApplicationsTable).set({
+        status: "approved",
+        assignedAccessCode: code,
+        assignedExpiry: assignedExpiry ?? null,
+        assignedMemberLimit: assignedMemberLimit ? Number(assignedMemberLimit) : null,
+      }).where(eq(gymApplicationsTable.id, id)).returning();
+      res.json(updated);
+    } else if (action === "reject") {
+      const [updated] = await db.update(gymApplicationsTable).set({
+        status: "rejected",
+        rejectionReason: rejectionReason ?? null,
+      }).where(eq(gymApplicationsTable.id, id)).returning();
+      res.json(updated);
+    } else {
+      // Generic update
+      const updates: Partial<typeof gymApplicationsTable.$inferInsert> = {};
+      if (assignedExpiry !== undefined) updates.assignedExpiry = assignedExpiry;
+      if (assignedMemberLimit !== undefined) updates.assignedMemberLimit = Number(assignedMemberLimit);
+      if (planRequest !== undefined) updates.planRequest = planRequest;
+      const [updated] = await db.update(gymApplicationsTable).set(updates).where(eq(gymApplicationsTable.id, id)).returning();
+      res.json(updated);
+    }
+  } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[applications patch]", msg); res.status(500).json({ error: msg }); }
 });
 
 export default router;

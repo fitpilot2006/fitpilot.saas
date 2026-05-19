@@ -12,6 +12,7 @@ import dashboardRouter from "./routes/dashboard.js";
 import platformAdminRouter from "./routes/platform-admin.js";
 import notificationsRouter from "./routes/notifications.js";
 import uploadRouter from "./routes/upload.js";
+import gymApplicationsRouter from "./routes/gym-applications.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -38,6 +39,7 @@ app.use("/api/dashboard", dashboardRouter);
 app.use("/api/platform-admin", platformAdminRouter);
 app.use("/api/notifications", notificationsRouter);
 app.use("/api/upload", uploadRouter);
+app.use("/api/gym-applications", gymApplicationsRouter);
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`API server running on port ${PORT}`);

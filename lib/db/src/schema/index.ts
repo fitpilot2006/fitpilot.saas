@@ -9,3 +9,4 @@ export * from "./access-codes";
 export * from "./platform-admins";
 export * from "./gym-subscriptions";
 export * from "./notification-settings";
+export * from "./gym-applications";

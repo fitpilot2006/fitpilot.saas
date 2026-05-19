@@ -1,17 +1,64 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Dumbbell } from "lucide-react";
+import {
+  Dumbbell, Eye, EyeOff, ArrowLeft, Building2,
+  Send, ChevronDown, CheckCircle, X,
+} from "lucide-react";
 import { setAuth } from "../lib/auth.js";
 import { api } from "../lib/api.js";
 
+const COUNTRY_CODES = [
+  { code: "+1", label: "US/CA (+1)" },
+  { code: "+44", label: "UK (+44)" },
+  { code: "+91", label: "India (+91)" },
+  { code: "+971", label: "UAE (+971)" },
+  { code: "+966", label: "Saudi Arabia (+966)" },
+  { code: "+92", label: "Pakistan (+92)" },
+  { code: "+49", label: "Germany (+49)" },
+  { code: "+33", label: "France (+33)" },
+  { code: "+61", label: "Australia (+61)" },
+  { code: "+65", label: "Singapore (+65)" },
+  { code: "+60", label: "Malaysia (+60)" },
+  { code: "+62", label: "Indonesia (+62)" },
+  { code: "+234", label: "Nigeria (+234)" },
+  { code: "+27", label: "South Africa (+27)" },
+  { code: "+20", label: "Egypt (+20)" },
+  { code: "+55", label: "Brazil (+55)" },
+  { code: "+52", label: "Mexico (+52)" },
+  { code: "+81", label: "Japan (+81)" },
+  { code: "+86", label: "China (+86)" },
+  { code: "+7", label: "Russia (+7)" },
+];
+
+const PLANS = ["starter", "basic", "pro", "enterprise"];
+
+type View = "register" | "apply";
+
 export default function SignupGymPage() {
   const [, navigate] = useLocation();
+  const [view, setView] = useState<View>("register");
+
+  // Register form
   const [form, setForm] = useState({ name: "", email: "", password: "", gymName: "", accessCode: "" });
+  const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // Apply form
+  const [applyForm, setApplyForm] = useState({
+    gymName: "", ownerName: "", countryCode: "+1", phone: "", email: "",
+    address: "", planRequest: "starter", notes: "",
+  });
+  const [applyLoading, setApplyLoading] = useState(false);
+  const [applyError, setApplyError] = useState("");
+  const [applySuccess, setApplySuccess] = useState(false);
+
   function set(k: keyof typeof form) {
     return (e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, [k]: e.target.value }));
+  }
+  function setApply(k: keyof typeof applyForm) {
+    return (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+      setApplyForm(f => ({ ...f, [k]: e.target.value }));
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -29,44 +76,227 @@ export default function SignupGymPage() {
     }
   }
 
+  async function handleApply(e: React.FormEvent) {
+    e.preventDefault();
+    setApplyError("");
+    setApplyLoading(true);
+    try {
+      await api.post("/gym-applications", applyForm);
+      setApplySuccess(true);
+    } catch (err: any) {
+      setApplyError(err.message ?? "Failed to submit application");
+    } finally {
+      setApplyLoading(false);
+    }
+  }
+
+  const inputCls = "w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-600 focus:outline-none focus:border-orange-500/60 text-sm";
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-900 px-4">
-      <div className="w-full max-w-md">
-        <div className="flex items-center justify-center gap-2 mb-8">
-          <Dumbbell className="text-orange-500 w-8 h-8" />
-          <h1 className="text-3xl font-bold text-white">GymFlow HQ</h1>
+    <div className="min-h-screen flex items-center justify-center bg-slate-900 px-4 py-8 relative overflow-hidden">
+      {/* Background glow */}
+      <div className="absolute inset-0 pointer-events-none">
+        <div className="absolute top-1/4 left-1/3 w-96 h-96 bg-orange-500/5 rounded-full blur-3xl" />
+        <div className="absolute bottom-1/4 right-1/3 w-96 h-96 bg-violet-500/4 rounded-full blur-3xl" />
+      </div>
+
+      <div className="w-full max-w-md relative z-10">
+        {/* Logo */}
+        <div className="flex items-center justify-center gap-3 mb-8">
+          <div className="w-11 h-11 bg-orange-500 rounded-2xl flex items-center justify-center shadow-lg shadow-orange-500/30">
+            <Dumbbell className="text-white w-5.5 h-5.5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-white leading-tight">GymFlow HQ</h1>
+            <p className="text-xs text-slate-500">Gym Management Platform</p>
+          </div>
         </div>
-        <div className="bg-slate-800 rounded-2xl p-8 border border-slate-700">
-          <h2 className="text-xl font-semibold text-white mb-6">Register your gym</h2>
-          {error && <div className="bg-red-500/10 border border-red-500/30 rounded-lg px-4 py-3 mb-4 text-red-400 text-sm">{error}</div>}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {[
-              { key: "gymName", label: "Gym Name", type: "text", placeholder: "Elite Fitness" },
-              { key: "name", label: "Your Name", type: "text", placeholder: "John Smith" },
-              { key: "email", label: "Email", type: "email", placeholder: "you@example.com" },
-              { key: "password", label: "Password", type: "password", placeholder: "••••••••" },
-              { key: "accessCode", label: "Access Code", type: "text", placeholder: "XXXX-XXXX" },
-            ].map(({ key, label, type, placeholder }) => (
-              <div key={key}>
-                <label className="block text-sm font-medium text-slate-300 mb-1.5">{label}</label>
-                <input
-                  type={type}
-                  value={form[key as keyof typeof form]}
-                  onChange={set(key as keyof typeof form)}
-                  required
-                  className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2.5 text-white placeholder-slate-400 focus:outline-none focus:border-orange-500 text-sm"
-                  placeholder={placeholder}
-                />
+
+        {/* ── REGISTER VIEW ── */}
+        {view === "register" && (
+          <div className="bg-slate-800/80 rounded-2xl p-8 border border-white/8">
+            <div className="flex items-center gap-3 mb-6">
+              <Link href="/login">
+                <button className="text-slate-500 hover:text-white transition-colors">
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+              </Link>
+              <div>
+                <h2 className="text-lg font-semibold text-white">Register your gym</h2>
+                <p className="text-xs text-slate-400 mt-0.5">Need an access code from platform admin</p>
               </div>
-            ))}
-            <button type="submit" disabled={loading} className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold rounded-lg py-2.5 transition-colors mt-2">
-              {loading ? "Creating account..." : "Create gym account"}
+            </div>
+
+            {error && (
+              <div className="bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3 mb-4 text-red-400 text-sm">
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {[
+                { key: "gymName", label: "Gym Name", type: "text", placeholder: "Elite Fitness" },
+                { key: "name", label: "Your Name", type: "text", placeholder: "John Smith" },
+                { key: "email", label: "Email", type: "email", placeholder: "you@example.com" },
+              ].map(({ key, label, type, placeholder }) => (
+                <div key={key}>
+                  <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">{label}</label>
+                  <input type={type} value={form[key as keyof typeof form]} onChange={set(key as keyof typeof form)}
+                    required className={inputCls} placeholder={placeholder} />
+                </div>
+              ))}
+
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Password</label>
+                <div className="relative">
+                  <input type={showPw ? "text" : "password"} value={form.password} onChange={set("password")}
+                    required className={`${inputCls} pr-10`} placeholder="••••••••" />
+                  <button type="button" onClick={() => setShowPw(v => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white transition-colors">
+                    {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Access Code</label>
+                <input type="text" value={form.accessCode} onChange={set("accessCode")} required
+                  className={`${inputCls} uppercase font-mono tracking-wider`} placeholder="XXXX-XXXX" />
+              </div>
+
+              <button type="submit" disabled={loading}
+                className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold rounded-xl py-2.5 transition-all shadow-lg shadow-orange-500/20 active:scale-[0.98] mt-2">
+                {loading ? "Creating account..." : "Create gym account"}
+              </button>
+            </form>
+
+            {/* Divider */}
+            <div className="my-5 flex items-center gap-3">
+              <div className="flex-1 h-px bg-white/8" />
+              <span className="text-xs text-slate-600">or</span>
+              <div className="flex-1 h-px bg-white/8" />
+            </div>
+
+            {/* Apply for Access Code button */}
+            <button
+              onClick={() => { setView("apply"); setApplyError(""); setApplySuccess(false); }}
+              className="w-full flex items-center gap-3 bg-violet-500/10 hover:bg-violet-500/15 border border-violet-500/25 hover:border-violet-500/40 rounded-xl p-4 transition-all group text-left"
+            >
+              <div className="w-9 h-9 bg-violet-500/20 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:bg-violet-500/30 transition-colors">
+                <Send className="w-4 h-4 text-violet-400" />
+              </div>
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-white">Apply For Access Code</p>
+                <p className="text-xs text-slate-400 mt-0.5">Don't have one? Submit a request to the admin</p>
+              </div>
+              <ChevronDown className="w-4 h-4 text-slate-600 group-hover:text-violet-400 -rotate-90 transition-all" />
             </button>
-          </form>
-          <p className="mt-6 text-center text-sm text-slate-400">
-            Already have an account? <Link href="/login" className="text-orange-400 hover:text-orange-300">Sign in</Link>
-          </p>
-        </div>
+
+            <p className="mt-5 text-center text-xs text-slate-500">
+              Already have an account? <Link href="/login" className="text-orange-400 hover:text-orange-300">Sign in</Link>
+            </p>
+          </div>
+        )}
+
+        {/* ── APPLY VIEW ── */}
+        {view === "apply" && (
+          <div className="bg-slate-800/80 rounded-2xl border border-white/8 overflow-hidden">
+            <div className="flex items-center gap-3 p-6 border-b border-white/5">
+              <button onClick={() => setView("register")} className="text-slate-500 hover:text-white transition-colors">
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+              <div>
+                <h2 className="text-lg font-semibold text-white">Apply for Access Code</h2>
+                <p className="text-xs text-slate-400 mt-0.5">Admin will review and generate a code for you</p>
+              </div>
+            </div>
+
+            {applySuccess ? (
+              <div className="p-8 text-center">
+                <div className="w-16 h-16 bg-emerald-500/10 border border-emerald-500/25 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                  <CheckCircle className="w-8 h-8 text-emerald-400" />
+                </div>
+                <h3 className="text-lg font-bold text-white">Application Submitted!</h3>
+                <p className="text-slate-400 text-sm mt-2 leading-relaxed">
+                  Your request has been received. The platform admin will review your application and send you an access code.
+                </p>
+                <button
+                  onClick={() => { setView("register"); setApplySuccess(false); setApplyForm({ gymName: "", ownerName: "", countryCode: "+1", phone: "", email: "", address: "", planRequest: "starter", notes: "" }); }}
+                  className="mt-6 bg-orange-500 hover:bg-orange-600 text-white font-semibold px-6 py-2.5 rounded-xl transition-all text-sm"
+                >
+                  Back to Registration
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleApply} className="p-6 space-y-4">
+                {applyError && (
+                  <div className="bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3 text-red-400 text-sm flex items-center gap-2">
+                    <X className="w-4 h-4 flex-shrink-0" />
+                    {applyError}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Gym Name *</label>
+                    <input type="text" value={applyForm.gymName} onChange={setApply("gymName")} required
+                      className={inputCls} placeholder="Elite Fitness Center" />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Owner Name *</label>
+                    <input type="text" value={applyForm.ownerName} onChange={setApply("ownerName")} required
+                      className={inputCls} placeholder="John Smith" />
+                  </div>
+
+                  {/* Phone with country code */}
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Phone Number *</label>
+                    <div className="flex gap-2">
+                      <select value={applyForm.countryCode} onChange={setApply("countryCode")}
+                        className="bg-slate-900 border border-white/8 rounded-xl px-2 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500/60 flex-shrink-0 w-36">
+                        {COUNTRY_CODES.map(c => (
+                          <option key={c.code} value={c.code}>{c.label}</option>
+                        ))}
+                      </select>
+                      <input type="tel" value={applyForm.phone} onChange={setApply("phone")} required
+                        className={`${inputCls} flex-1`} placeholder="5551234567" />
+                    </div>
+                  </div>
+
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Email *</label>
+                    <input type="email" value={applyForm.email} onChange={setApply("email")} required
+                      className={inputCls} placeholder="owner@gymname.com" />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Gym Address</label>
+                    <input type="text" value={applyForm.address} onChange={setApply("address")}
+                      className={inputCls} placeholder="123 Main St, City, Country" />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Plan Request</label>
+                    <select value={applyForm.planRequest} onChange={setApply("planRequest")}
+                      className="w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500/60">
+                      {PLANS.map(p => <option key={p} value={p} className="capitalize">{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
+                    </select>
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Notes / Message</label>
+                    <textarea value={applyForm.notes} onChange={setApply("notes")} rows={3}
+                      className="w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-600 focus:outline-none focus:border-orange-500/60 text-sm resize-none"
+                      placeholder="Tell us about your gym, how many members you expect, etc." />
+                  </div>
+                </div>
+
+                <button type="submit" disabled={applyLoading}
+                  className="w-full flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white font-semibold rounded-xl py-2.5 transition-all shadow-lg shadow-violet-500/20 active:scale-[0.98]">
+                  <Send className="w-4 h-4" />
+                  {applyLoading ? "Submitting..." : "Submit Application"}
+                </button>
+              </form>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

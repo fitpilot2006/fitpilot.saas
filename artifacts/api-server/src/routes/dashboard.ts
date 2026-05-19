@@ -30,8 +30,11 @@ router.get("/stats", async (req, res) => {
     const expiredMembers = members.filter(m => m.status === "expired").length;
     const newMembersThisMonth = members.filter(m => m.joinedAt >= startOfMonth).length;
 
-    const paidPayments = payments.filter(p => p.status === "paid" && p.paidAt && p.paidAt >= startOfMonth);
-    const monthlyRevenue = paidPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    // ALL payments this month count as revenue (not just paid ones)
+    const thisMonthPayments = payments.filter(p => p.createdAt >= startOfMonth);
+    const monthlyRevenue = thisMonthPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+
+    // Keep pendingPayments for alert purposes only (unpaid payments count)
     const pendingPayments = payments.filter(p => p.status !== "paid").reduce((sum, p) => sum + Number(p.amount), 0);
 
     res.json({
@@ -71,8 +74,9 @@ router.get("/expiring-memberships", async (req, res) => {
 router.get("/revenue-chart", async (req, res) => {
   try {
     const gymId = req.gymId!;
+    // ALL payments count as revenue (not just paid ones)
     const payments = await db.query.paymentsTable.findMany({
-      where: and(eq(paymentsTable.gymId, gymId), eq(paymentsTable.status, "paid")),
+      where: eq(paymentsTable.gymId, gymId),
     });
 
     const now = new Date();
@@ -83,7 +87,7 @@ router.get("/revenue-chart", async (req, res) => {
       const start = new Date(d.getFullYear(), d.getMonth(), 1);
       const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
       const revenue = payments
-        .filter(p => p.paidAt && p.paidAt >= start && p.paidAt <= end)
+        .filter(p => p.createdAt >= start && p.createdAt <= end)
         .reduce((sum, p) => sum + Number(p.amount), 0);
       result.push({ month, revenue });
     }

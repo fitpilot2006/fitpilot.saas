@@ -195,9 +195,7 @@ export default function DashboardPage() {
         <StatCard icon={Calendar} label="Today's Check-ins" value={stats?.todayAttendance ?? 0} color="orange"
           sub={`${attendanceRate}% attendance rate`} />
         <StatCard icon={TrendingUp} label="Monthly Revenue" value={formatCurrency(stats?.monthlyRevenue ?? 0)} color="purple"
-          trend="Paid this month" />
-        <StatCard icon={CreditCard} label="Pending Revenue" value={formatCurrency(stats?.pendingPayments ?? 0)} color="yellow"
-          sub="Outstanding payments" />
+          trend="All payments this month" />
         <StatCard icon={AlertTriangle} label="Expired Members" value={stats?.expiredMembers ?? 0} color="red"
           sub="Need renewal" />
         <StatCard icon={Dumbbell} label="Workout Plans" value={stats?.totalWorkoutPlans ?? 0} color="blue"
