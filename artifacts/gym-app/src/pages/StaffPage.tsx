@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   QrCode, UserCheck, Search, Users, Clock, Camera, CameraOff,
-  CheckCircle, XCircle, Zap, X,
+  CheckCircle, XCircle, Zap, X, SwitchCamera, AlertTriangle,
 } from "lucide-react";
 import jsQR from "jsqr";
 import { api } from "../lib/api.js";
@@ -39,6 +39,8 @@ export default function StaffPage() {
   const [scanning, setScanning] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResult>(null);
   const [search, setSearch] = useState("");
+  const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
+  const [cameraError, setCameraError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -79,16 +81,39 @@ export default function StaffPage() {
     });
   }
 
-  function startScanner() {
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }).then(stream => {
+  async function startScanner(mode: "environment" | "user" = facingMode) {
+    stopScanner();
+    setCameraError(null);
+    setScanResult(null);
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError("Camera not supported in this browser. Try Chrome or Safari.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: mode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      });
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        videoRef.current.play();
+        await videoRef.current.play().catch(() => {});
       }
       setScanning(true);
-      setScanResult(null);
-    }).catch(() => setScanResult({ success: false, error: "Camera access denied. Please allow camera permissions." }));
+    } catch (err: any) {
+      let msg = "Camera access denied.";
+      if (err?.name === "NotAllowedError") {
+        msg = "Camera permission denied. Please allow camera access in your browser settings and try again.";
+      } else if (err?.name === "NotFoundError") {
+        msg = "No camera found. Please connect a camera and try again.";
+      } else if (err?.name === "NotReadableError") {
+        msg = "Camera is in use by another app. Please close it and try again.";
+      } else if (err?.message) {
+        msg = err.message;
+      }
+      setCameraError(msg);
+    }
   }
 
   function stopScanner() {
@@ -98,13 +123,19 @@ export default function StaffPage() {
     setScanning(false);
   }
 
+  async function switchCamera() {
+    const newMode = facingMode === "environment" ? "user" : "environment";
+    setFacingMode(newMode);
+    if (scanning) await startScanner(newMode);
+  }
+
   useEffect(() => {
     if (!scanning) return;
     let lastScan = 0;
     function scan() {
       const video = videoRef.current;
       const canvas = canvasRef.current;
-      if (video && canvas && video.readyState === video.HAVE_ENOUGH_DATA) {
+      if (video && canvas && video.readyState >= video.HAVE_ENOUGH_DATA) {
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
         const ctx = canvas.getContext("2d");
@@ -112,7 +143,7 @@ export default function StaffPage() {
           ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
           const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
           const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: "dontInvert" });
-          if (code && code.data && Date.now() - lastScan > 2500) {
+          if (code?.data && Date.now() - lastScan > 2500) {
             lastScan = Date.now();
             processQRToken(code.data);
           }
@@ -165,7 +196,7 @@ export default function StaffPage() {
           <div className="relative bg-slate-900 border border-white/5 rounded-2xl overflow-hidden" style={{ minHeight: 320 }}>
             {scanning ? (
               <>
-                <video ref={videoRef} className="w-full h-72 object-cover" playsInline muted />
+                <video ref={videoRef} className="w-full h-72 object-cover" playsInline muted autoPlay />
                 <canvas ref={canvasRef} className="hidden" />
                 {/* Scanner overlay */}
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -177,27 +208,66 @@ export default function StaffPage() {
                     <div className="absolute top-1/2 -translate-y-1/2 left-0 w-full h-0.5 bg-orange-400/50 animate-pulse" />
                   </div>
                 </div>
-                <button onClick={stopScanner}
-                  className="absolute top-3 right-3 bg-black/60 backdrop-blur text-white p-2 rounded-xl hover:bg-red-500/80 transition-colors">
-                  <X className="w-4 h-4" />
-                </button>
-                <p className="absolute bottom-3 left-1/2 -translate-x-1/2 text-xs text-white/70 bg-black/40 backdrop-blur px-3 py-1 rounded-full">
-                  Point camera at member QR code
+                {/* Controls */}
+                <div className="absolute top-3 right-3 flex gap-2">
+                  <button onClick={switchCamera}
+                    title={`Switch to ${facingMode === "environment" ? "front" : "back"} camera`}
+                    className="bg-black/60 backdrop-blur text-white p-2 rounded-xl hover:bg-blue-500/80 transition-colors">
+                    <SwitchCamera className="w-4 h-4" />
+                  </button>
+                  <button onClick={stopScanner}
+                    className="bg-black/60 backdrop-blur text-white p-2 rounded-xl hover:bg-red-500/80 transition-colors">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <p className="absolute bottom-3 left-1/2 -translate-x-1/2 text-xs text-white/70 bg-black/40 backdrop-blur px-3 py-1 rounded-full whitespace-nowrap">
+                  {facingMode === "environment" ? "Back camera" : "Front camera"} · Point at member QR code
                 </p>
               </>
             ) : (
-              <div className="flex flex-col items-center justify-center h-72 gap-4">
-                <div className="w-16 h-16 bg-orange-500/10 rounded-2xl flex items-center justify-center">
-                  <QrCode className="w-8 h-8 text-orange-400" />
-                </div>
-                <div className="text-center">
-                  <p className="text-white font-medium">QR Attendance Scanner</p>
-                  <p className="text-slate-500 text-sm mt-1">Scan member QR codes to auto check-in</p>
-                </div>
-                <button onClick={startScanner}
-                  className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-6 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-lg shadow-orange-500/25 active:scale-95">
-                  <Camera className="w-4 h-4" /> Start Scanner
-                </button>
+              <div className="flex flex-col items-center justify-center h-72 gap-4 px-6">
+                {cameraError ? (
+                  <>
+                    <div className="w-14 h-14 bg-red-500/10 rounded-2xl flex items-center justify-center">
+                      <AlertTriangle className="w-7 h-7 text-red-400" />
+                    </div>
+                    <div className="text-center">
+                      <p className="text-white font-medium">Camera Error</p>
+                      <p className="text-slate-400 text-sm mt-1 max-w-xs">{cameraError}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button onClick={() => startScanner("environment")}
+                        className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-lg shadow-orange-500/25 active:scale-95">
+                        <Camera className="w-4 h-4" /> Try Again
+                      </button>
+                      <button onClick={() => startScanner("user")}
+                        className="flex items-center gap-2 bg-slate-700 hover:bg-slate-600 text-white px-4 py-2.5 rounded-xl font-semibold text-sm transition-all">
+                        <SwitchCamera className="w-4 h-4" /> Front Camera
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="w-16 h-16 bg-orange-500/10 rounded-2xl flex items-center justify-center">
+                      <QrCode className="w-8 h-8 text-orange-400" />
+                    </div>
+                    <div className="text-center">
+                      <p className="text-white font-medium">QR Attendance Scanner</p>
+                      <p className="text-slate-500 text-sm mt-1">Scan member QR codes to auto check-in</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button onClick={() => startScanner("environment")}
+                        className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-6 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-lg shadow-orange-500/25 active:scale-95">
+                        <Camera className="w-4 h-4" /> Start Camera
+                      </button>
+                      <button onClick={() => startScanner("user")}
+                        title="Use front camera"
+                        className="flex items-center gap-2 bg-slate-700 hover:bg-slate-600 text-white px-3 py-2.5 rounded-xl text-sm transition-all">
+                        <SwitchCamera className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>

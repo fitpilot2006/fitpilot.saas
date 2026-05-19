@@ -37,6 +37,8 @@ var init_jwt = __esm({
 // src/index.ts
 import express from "express";
 import cors from "cors";
+import path2 from "path";
+import { fileURLToPath } from "url";
 
 // src/routes/auth.ts
 init_jwt();
@@ -955,8 +957,9 @@ router8.post("/auth/bootstrap", async (req, res) => {
     const token = signPlatformAdminToken({ adminId: admin.id, email: admin.email, role: "platform_admin", gymId: 0 });
     res.status(201).json({ token, admin: { id: admin.id, email: admin.email, name: admin.name } });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[bootstrap]", msg);
+    res.status(500).json({ error: msg });
   }
 });
 router8.post("/auth/login", async (req, res) => {
@@ -975,8 +978,9 @@ router8.post("/auth/login", async (req, res) => {
     const token = signPlatformAdminToken({ adminId: admin.id, email: admin.email, role: "platform_admin", gymId: 0 });
     res.json({ token, admin: { id: admin.id, email: admin.email, name: admin.name } });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[login]", msg);
+    res.status(500).json({ error: msg });
   }
 });
 router8.use(requirePlatformAdmin);
@@ -1006,8 +1010,9 @@ router8.get("/gyms", async (req, res) => {
     }));
     res.json(result);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[gyms]", msg);
+    res.status(500).json({ error: msg });
   }
 });
 router8.patch("/gyms/:id", async (req, res) => {
@@ -1027,8 +1032,9 @@ router8.patch("/gyms/:id", async (req, res) => {
     }
     res.json(updated);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[gyms patch]", msg);
+    res.status(500).json({ error: msg });
   }
 });
 router8.get("/access-codes", async (req, res) => {
@@ -1036,8 +1042,9 @@ router8.get("/access-codes", async (req, res) => {
     const codes = await db8.query.accessCodesTable.findMany({ orderBy: (t, { desc }) => [desc(t.createdAt)] });
     res.json(codes);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[access-codes]", msg);
+    res.status(500).json({ error: msg });
   }
 });
 router8.post("/access-codes", async (req, res) => {
@@ -1057,8 +1064,9 @@ router8.post("/access-codes", async (req, res) => {
     const [created] = await db8.insert(accessCodesTable2).values({ code, label: label ?? null }).returning();
     res.status(201).json(created);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[access-codes post]", msg);
+    res.status(500).json({ error: msg });
   }
 });
 router8.delete("/access-codes/:id", async (req, res) => {
@@ -1067,8 +1075,9 @@ router8.delete("/access-codes/:id", async (req, res) => {
     await db8.delete(accessCodesTable2).where(eq8(accessCodesTable2.id, id));
     res.status(204).send();
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[access-codes delete]", msg);
+    res.status(500).json({ error: msg });
   }
 });
 router8.get("/subscriptions", async (req, res) => {
@@ -1080,8 +1089,9 @@ router8.get("/subscriptions", async (req, res) => {
     }));
     res.json(withGym);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[subscriptions]", msg);
+    res.status(500).json({ error: msg });
   }
 });
 router8.post("/subscriptions", async (req, res) => {
@@ -1101,8 +1111,9 @@ router8.post("/subscriptions", async (req, res) => {
     await db8.update(gymsTable4).set({ subscriptionExpiry: endDate, plan }).where(eq8(gymsTable4.id, Number(gymId)));
     res.status(201).json(sub);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[subscriptions post]", msg);
+    res.status(500).json({ error: msg });
   }
 });
 router8.get("/stats", async (req, res) => {
@@ -1120,8 +1131,9 @@ router8.get("/stats", async (req, res) => {
     const activeMembers = allMembers.filter((m) => m.status === "active").length;
     res.json({ totalGyms, activeGyms, suspendedGyms, unusedCodes, totalMembers, activeMembers });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[stats]", msg);
+    res.status(500).json({ error: msg });
   }
 });
 var platform_admin_default = router8;
@@ -1193,11 +1205,49 @@ router9.put("/", async (req, res) => {
 });
 var notifications_default = router9;
 
+// src/routes/upload.ts
+import { Router as Router10 } from "express";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
+var router10 = Router10();
+var uploadDir = path.resolve(process.cwd(), "uploads");
+if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+var storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, uploadDir),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname);
+    const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
+    cb(null, name);
+  }
+});
+var upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/svg+xml"];
+    if (allowed.includes(file.mimetype)) cb(null, true);
+    else cb(new Error("Only image files are allowed"));
+  }
+});
+router10.post("/", requireAuth, upload.single("file"), (req, res) => {
+  if (!req.file) {
+    res.status(400).json({ error: "No file uploaded" });
+    return;
+  }
+  const url = `/uploads/${req.file.filename}`;
+  res.json({ url });
+});
+var upload_default = router10;
+
 // src/index.ts
+var __dirname = path2.dirname(fileURLToPath(import.meta.url));
 var app = express();
 var PORT = Number(process.env.PORT) || 8080;
 app.use(cors());
 app.use(express.json());
+var uploadsDir = path2.resolve(process.cwd(), "uploads");
+app.use("/uploads", express.static(uploadsDir));
 app.get("/api/healthz", (_req, res) => {
   res.json({ status: "ok" });
 });
@@ -1210,6 +1260,7 @@ app.use("/api/branding", branding_default);
 app.use("/api/dashboard", dashboard_default);
 app.use("/api/platform-admin", platform_admin_default);
 app.use("/api/notifications", notifications_default);
+app.use("/api/upload", upload_default);
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`API server running on port ${PORT}`);
 });

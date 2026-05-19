@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Save, Palette, Type, Image, Globe, Eye, CheckCheck, Sparkles } from "lucide-react";
+import { Save, Palette, Type, Image, Globe, CheckCheck, Sparkles, Upload, X } from "lucide-react";
 import { api } from "../lib/api.js";
+import { getToken } from "../lib/auth.js";
 
 interface Branding {
   id: number; gymName: string; tagline: string | null;
@@ -24,7 +25,89 @@ const THEME_PRESETS = [
 
 const FONTS = ["Inter", "Poppins", "Roboto", "Montserrat", "DM Sans", "Nunito", "Raleway", "Outfit"];
 
-type Section = "identity" | "theme" | "colors" | "typography" | "media" | "contact" | "advanced";
+type Section = "identity" | "theme" | "colors" | "typography" | "media" | "contact";
+
+function ImageUploader({
+  label, hint, value, onChange,
+}: {
+  label: string; hint: string; value: string | null | undefined;
+  onChange: (url: string) => void;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  async function uploadFile(file: File) {
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const token = getToken();
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Upload failed");
+      onChange(data.url);
+    } catch (e: any) {
+      alert(e.message ?? "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function handleFile(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    uploadFile(files[0]);
+  }
+
+  return (
+    <div>
+      <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">{label}</label>
+      <div
+        onDragOver={e => { e.preventDefault(); setDragOver(true); }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={e => { e.preventDefault(); setDragOver(false); handleFile(e.dataTransfer.files); }}
+        className={`relative border-2 border-dashed rounded-2xl p-5 text-center transition-all cursor-pointer ${
+          dragOver ? "border-orange-500/60 bg-orange-500/5" : "border-white/10 bg-slate-900/60 hover:border-white/20"
+        }`}
+        onClick={() => inputRef.current?.click()}
+      >
+        <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={e => handleFile(e.target.files)} />
+        {uploading ? (
+          <div className="flex flex-col items-center gap-2 py-2">
+            <div className="animate-spin rounded-full h-6 w-6 border-2 border-orange-500 border-t-transparent" />
+            <p className="text-xs text-slate-400">Uploading...</p>
+          </div>
+        ) : value ? (
+          <div className="relative">
+            <img src={value} alt={label} className="max-h-24 mx-auto rounded-xl object-contain"
+              onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
+            <button
+              type="button"
+              onClick={e => { e.stopPropagation(); onChange(""); }}
+              className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 rounded-full flex items-center justify-center hover:bg-red-600 transition-colors">
+              <X className="w-3.5 h-3.5 text-white" />
+            </button>
+            <p className="text-xs text-slate-500 mt-2">Click or drag to replace</p>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-2 py-2">
+            <div className="w-10 h-10 bg-slate-800 rounded-xl flex items-center justify-center">
+              <Upload className="w-5 h-5 text-slate-400" />
+            </div>
+            <div>
+              <p className="text-sm text-slate-300 font-medium">Click or drag to upload</p>
+              <p className="text-xs text-slate-500 mt-0.5">{hint}</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function BrandingPage() {
   const qc = useQueryClient();
@@ -48,9 +131,6 @@ export default function BrandingPage() {
     },
   });
 
-  function set<K extends keyof Branding>(k: K) {
-    return (val: string) => setForm(f => ({ ...f, [k]: val }));
-  }
   function setInput<K extends keyof Branding>(k: K) {
     return (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       setForm(f => ({ ...f, [k]: e.target.value }));
@@ -81,7 +161,6 @@ export default function BrandingPage() {
     { key: "typography", label: "Typography", icon: Type },
     { key: "media", label: "Media", icon: Image },
     { key: "contact", label: "Contact", icon: Globe },
-    { key: "advanced", label: "Advanced", icon: Eye },
   ];
 
   return (
@@ -99,13 +178,11 @@ export default function BrandingPage() {
       </div>
 
       {/* Live Preview Banner */}
-      <div
-        className="rounded-2xl p-5 border border-white/10 relative overflow-hidden"
+      <div className="rounded-2xl p-5 border border-white/10 relative overflow-hidden"
         style={{
           background: `linear-gradient(135deg, ${form.secondaryColor ?? "#0f172a"} 0%, ${form.primaryColor ?? "#f97316"}22 100%)`,
           borderColor: `${form.primaryColor ?? "#f97316"}30`,
-        }}
-      >
+        }}>
         <div className="flex items-center gap-3">
           {form.logoUrl ? (
             <img src={form.logoUrl} alt="Logo" className="w-12 h-12 rounded-xl object-cover shadow-lg" />
@@ -123,7 +200,7 @@ export default function BrandingPage() {
               {form.tagline ?? "Your tagline here"}
             </p>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto">
             <span className="px-3 py-1 rounded-lg text-xs font-semibold text-white" style={{ background: form.primaryColor ?? "#f97316" }}>
               Live Preview
             </span>
@@ -171,16 +248,10 @@ export default function BrandingPage() {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {THEME_PRESETS.map(preset => (
-                <button
-                  key={preset.name}
-                  type="button"
-                  onClick={() => applyTheme(preset)}
+                <button key={preset.name} type="button" onClick={() => applyTheme(preset)}
                   className={`relative flex flex-col gap-2 p-4 rounded-2xl border transition-all text-left hover:scale-105 ${
-                    form.themeName === preset.name
-                      ? "border-orange-500 bg-orange-500/10"
-                      : "border-white/8 bg-slate-900 hover:border-white/20"
-                  }`}
-                >
+                    form.themeName === preset.name ? "border-orange-500 bg-orange-500/10" : "border-white/8 bg-slate-900 hover:border-white/20"
+                  }`}>
                   {form.themeName === preset.name && (
                     <div className="absolute top-2 right-2 w-5 h-5 bg-orange-500 rounded-full flex items-center justify-center">
                       <CheckCheck className="w-3 h-3 text-white" />
@@ -228,23 +299,6 @@ export default function BrandingPage() {
                 </div>
               ))}
             </div>
-
-            {/* Color Preview Strip */}
-            <div className="mt-4 p-4 bg-slate-900 rounded-xl border border-white/5">
-              <p className="text-xs text-slate-500 mb-3">Preview</p>
-              <div className="flex gap-2 flex-wrap">
-                {["primaryColor", "secondaryColor", "accentColor", "sidebarColor", "buttonColor", "cardColor"].map(k => {
-                  const color = (form as any)[k];
-                  if (!color) return null;
-                  return (
-                    <div key={k} className="flex flex-col items-center gap-1">
-                      <div className="w-10 h-10 rounded-xl shadow-md" style={{ background: color }} />
-                      <span className="text-xs text-slate-600 font-mono">{color}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
           </div>
         )}
 
@@ -277,30 +331,32 @@ export default function BrandingPage() {
           </div>
         )}
 
-        {/* Media / Assets */}
+        {/* Media — file upload */}
         {section === "media" && (
           <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-6 space-y-5">
-            <h2 className="text-sm font-semibold text-white">Media & Assets</h2>
-            <p className="text-xs text-slate-500">Paste image URLs for logos, banners, and thumbnails.</p>
-            <div className="space-y-4">
-              {([
-                { k: "logoUrl", label: "Logo URL", hint: "Recommended: 200×200px square" },
-                { k: "bannerUrl", label: "Hero Banner URL", hint: "Recommended: 1920×400px" },
-                { k: "thumbnailUrl", label: "Thumbnail URL", hint: "Recommended: 800×600px" },
-              ] as const).map(({ k, label, hint }) => (
-                <div key={k}>
-                  <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">{label}</label>
-                  <input type="url" value={(form as any)[k] ?? ""} onChange={e => setForm(f => ({ ...f, [k]: e.target.value }))}
-                    placeholder="https://example.com/image.png"
-                    className="w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50" />
-                  <p className="text-xs text-slate-600 mt-1">{hint}</p>
-                  {(form as any)[k] && (
-                    <div className="mt-2 relative h-20 bg-slate-900 rounded-xl overflow-hidden border border-white/5">
-                      <img src={(form as any)[k]} alt={label} className="w-full h-full object-contain" onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
-                    </div>
-                  )}
-                </div>
-              ))}
+            <div>
+              <h2 className="text-sm font-semibold text-white">Media & Assets</h2>
+              <p className="text-xs text-slate-500 mt-0.5">Upload images from your device or drag and drop. Max 5 MB per file.</p>
+            </div>
+            <div className="space-y-5">
+              <ImageUploader
+                label="Gym Logo"
+                hint="Recommended: 200×200px square PNG"
+                value={form.logoUrl}
+                onChange={url => setForm(f => ({ ...f, logoUrl: url || null }))}
+              />
+              <ImageUploader
+                label="Hero Banner"
+                hint="Recommended: 1920×400px"
+                value={form.bannerUrl}
+                onChange={url => setForm(f => ({ ...f, bannerUrl: url || null }))}
+              />
+              <ImageUploader
+                label="Thumbnail"
+                hint="Recommended: 800×600px"
+                value={form.thumbnailUrl}
+                onChange={url => setForm(f => ({ ...f, thumbnailUrl: url || null }))}
+              />
             </div>
           </div>
         )}
@@ -323,26 +379,6 @@ export default function BrandingPage() {
                 </div>
               ))}
             </div>
-          </div>
-        )}
-
-        {/* Advanced / Custom CSS */}
-        {section === "advanced" && (
-          <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-6 space-y-4">
-            <div>
-              <h2 className="text-sm font-semibold text-white">Custom CSS</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Advanced: inject custom styles into your gym portal</p>
-            </div>
-            <div className="bg-red-500/8 border border-red-500/20 rounded-xl px-4 py-3">
-              <p className="text-xs text-red-400">⚠ Incorrect CSS may break the layout. Changes are applied immediately after save.</p>
-            </div>
-            <textarea
-              value={form.customCss ?? ""}
-              onChange={setInput("customCss")}
-              rows={12}
-              placeholder={`/* Custom CSS */\n.sidebar { border-radius: 0; }\n.card { box-shadow: 0 0 20px rgba(249,115,22,0.1); }`}
-              className="w-full bg-slate-950 border border-white/8 rounded-xl px-4 py-3 text-emerald-400 text-xs font-mono placeholder-slate-700 focus:outline-none focus:border-orange-500/50 resize-y"
-            />
           </div>
         )}
 

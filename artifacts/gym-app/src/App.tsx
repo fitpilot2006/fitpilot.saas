@@ -1,5 +1,5 @@
 import { Route, Switch, Redirect } from "wouter";
-import { getToken, getPaToken } from "./lib/auth.js";
+import { getToken, getPaToken, getUser } from "./lib/auth.js";
 import Layout from "./components/Layout.js";
 import LoginPage from "./pages/LoginPage.js";
 import SignupGymPage from "./pages/SignupGymPage.js";
@@ -12,6 +12,7 @@ import WorkoutPlansPage from "./pages/WorkoutPlansPage.js";
 import BrandingPage from "./pages/BrandingPage.js";
 import StaffPage from "./pages/StaffPage.js";
 import NotificationsPage from "./pages/NotificationsPage.js";
+import MemberPortalPage from "./pages/MemberPortalPage.js";
 import PlatformAdminLoginPage from "./pages/platform/PlatformAdminLoginPage.js";
 import PlatformAdminDashboard from "./pages/platform/PlatformAdminDashboard.js";
 
@@ -44,6 +45,14 @@ export default function App() {
       <Route path="/signup/gym" component={SignupGymPage} />
       <Route path="/signup/member" component={SignupMemberPage} />
 
+      <Route path="/member-portal">
+        {() => {
+          const token = getToken();
+          if (!token) return <Redirect to="/login" />;
+          return <MemberPortalPage />;
+        }}
+      </Route>
+
       <Route path="/platform-admin">
         {() => {
           const token = getPaToken();
@@ -61,6 +70,8 @@ export default function App() {
         {() => {
           const token = getToken();
           if (!token) return <Redirect to="/login" />;
+          const user = getUser();
+          if (user?.role === "member") return <Redirect to="/member-portal" />;
           return <Redirect to="/dashboard" />;
         }}
       </Route>
@@ -74,7 +85,13 @@ export default function App() {
       <Route path="/branding"><GymPage component={BrandingPage} /></Route>
       <Route path="/notifications"><GymPage component={NotificationsPage} /></Route>
 
-      <Route><Redirect to="/dashboard" /></Route>
+      <Route>
+        {() => {
+          const user = getUser();
+          if (user?.role === "member") return <Redirect to="/member-portal" />;
+          return <Redirect to="/dashboard" />;
+        }}
+      </Route>
     </Switch>
   );
 }
