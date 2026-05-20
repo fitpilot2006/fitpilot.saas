@@ -2,11 +2,13 @@ import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Plus, Search, Pencil, Trash2, X, QrCode, Download,
-  User, Phone, Mail, Calendar, Shield, ChevronDown,
+  User, Phone, Mail, Calendar, Shield, ChevronDown, Copy, CheckCheck,
 } from "lucide-react";
 import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { api } from "../lib/api.js";
 import { formatDate, daysUntil, membershipStatusColor, cn } from "../lib/utils.js";
+
+interface DashboardStats { memberJoinCode?: string; }
 
 interface Member {
   id: number; name: string; email: string; phone: string;
@@ -95,7 +97,22 @@ export default function MembersPage() {
   const [qrMember, setQrMember] = useState<Member | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [codeCopied, setCodeCopied] = useState(false);
   const dlRef = useRef<HTMLDivElement>(null);
+
+  const { data: dashStats } = useQuery<DashboardStats>({
+    queryKey: ["dashboard-stats"],
+    queryFn: () => api.get("/dashboard/stats"),
+    staleTime: 60_000,
+  });
+
+  function copyJoinCode() {
+    if (dashStats?.memberJoinCode) {
+      navigator.clipboard.writeText(dashStats.memberJoinCode);
+      setCodeCopied(true);
+      setTimeout(() => setCodeCopied(false), 2000);
+    }
+  }
 
   const statusFilter = tab === "all" ? "" : tab;
   const { data: members = [], isLoading } = useQuery<Member[]>({
@@ -293,6 +310,23 @@ export default function MembersPage() {
             </div>
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               {mutError && <div className="bg-red-500/10 border border-red-500/25 rounded-xl px-4 py-3 text-red-400 text-sm">{mutError.message}</div>}
+
+              {modal === "add" && dashStats?.memberJoinCode && (
+                <div className="relative overflow-hidden bg-gradient-to-r from-blue-500/12 via-blue-500/6 to-transparent border border-blue-500/20 rounded-xl p-3.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-semibold text-blue-400 uppercase tracking-wider">Member Join Code</p>
+                      <p className="text-lg font-bold text-white font-mono tracking-[0.25em] mt-0.5">{dashStats.memberJoinCode}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Share this code so members can self-register</p>
+                    </div>
+                    <button type="button" onClick={copyJoinCode}
+                      className="flex items-center gap-1.5 bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/25 text-blue-400 text-xs font-semibold px-3 py-2 rounded-lg transition-all active:scale-95 flex-shrink-0">
+                      {codeCopied ? <CheckCheck className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      {codeCopied ? "Copied!" : "Copy"}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">

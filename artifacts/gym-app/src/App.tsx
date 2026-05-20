@@ -83,7 +83,7 @@ export default function App() {
       <Route path="/workout-plans"><GymPage component={WorkoutPlansPage} /></Route>
       <Route path="/staff"><GymPage component={StaffPage} /></Route>
       <Route path="/branding"><GymPage component={BrandingPage} /></Route>
-      <Route path="/notifications"><GymPage component={NotificationsPage} /></Route>
+      <Route path="/alerts"><GymPage component={NotificationsPage} /></Route>
 
       <Route>
         {() => {

@@ -2,13 +2,19 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Users, UserCheck, TrendingUp, Calendar, CreditCard, Dumbbell,
   AlertTriangle, Activity, ArrowUpRight, Copy, CheckCheck, RefreshCw,
-  UserPlus, QrCode, Zap, Clock,
+  UserPlus, QrCode, Zap, Clock, Image,
 } from "lucide-react";
 import { Link } from "wouter";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 import { api } from "../lib/api.js";
 import { formatCurrency, formatDate, daysUntil } from "../lib/utils.js";
 import { useState } from "react";
+
+interface Branding {
+  gymName: string; tagline: string | null; logoUrl: string | null;
+  bannerUrl: string | null; thumbnailUrl: string | null;
+  primaryColor: string; sidebarColor: string | null;
+}
 
 interface DashboardStats {
   totalMembers: number; activeMembers: number; expiredMembers: number;
@@ -92,6 +98,12 @@ export default function DashboardPage() {
   const [copied, setCopied] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
+  const { data: branding } = useQuery<Branding>({
+    queryKey: ["branding"],
+    queryFn: () => api.get("/branding"),
+    staleTime: 300_000,
+  });
+
   const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
     queryKey: ["dashboard-stats"],
     queryFn: () => api.get("/dashboard/stats"),
@@ -172,18 +184,38 @@ export default function DashboardPage() {
     { label: "Workouts", sub: "Manage plans", icon: Dumbbell, href: "/workout-plans", color: "green" },
   ] as const;
 
+  const primary = branding?.primaryColor ?? "#dc2626";
+
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Dashboard</h1>
-          <p className="text-slate-400 text-sm mt-0.5">
-            {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
-          </p>
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          {branding?.thumbnailUrl ? (
+            <div className="relative flex-shrink-0">
+              <img
+                src={branding.thumbnailUrl}
+                alt="Gym"
+                className="w-12 h-12 rounded-2xl object-cover shadow-lg"
+                style={{ boxShadow: `0 4px 16px ${primary}40` }}
+                onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
+              />
+              <div className="absolute inset-0 rounded-2xl ring-1 ring-white/10" />
+            </div>
+          ) : branding?.logoUrl ? (
+            <img src={branding.logoUrl} alt="Gym" className="w-10 h-10 rounded-xl object-cover flex-shrink-0"
+              style={{ boxShadow: `0 4px 14px ${primary}40` }}
+              onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
+          ) : null}
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold text-white truncate">{branding?.gymName ?? "Dashboard"}</h1>
+            <p className="text-slate-400 text-sm mt-0.5">
+              {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
+            </p>
+          </div>
         </div>
         <button onClick={handleRefresh}
-          className="flex items-center gap-2 text-xs text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 px-3 py-2 rounded-xl transition-all">
+          className="flex items-center gap-2 text-xs text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 px-3 py-2 rounded-xl transition-all flex-shrink-0">
           <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
           Refresh
         </button>
@@ -217,7 +249,7 @@ export default function DashboardPage() {
         <StatCard icon={Calendar} label="Today's Check-ins" value={stats?.todayAttendance ?? 0} color="orange"
           sub={`${attendanceRate}% attendance rate`} />
         <StatCard icon={TrendingUp} label="Monthly Revenue" value={formatCurrency(stats?.monthlyRevenue ?? 0)} color="purple"
-          trend="All payments this month" />
+          trend="Paid payments this month" />
         <StatCard icon={AlertTriangle} label="Expired Members" value={stats?.expiredMembers ?? 0} color="red"
           sub="Need renewal" />
         <StatCard icon={Dumbbell} label="Workout Plans" value={stats?.totalWorkoutPlans ?? 0} color="blue"

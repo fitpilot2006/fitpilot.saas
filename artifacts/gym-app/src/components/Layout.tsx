@@ -2,10 +2,10 @@ import { Link, useLocation } from "wouter";
 import { clearAuth, getUser } from "../lib/auth.js";
 import {
   LayoutDashboard, Users, Calendar, CreditCard, Dumbbell, Palette,
-  LogOut, Menu, X, Bell, ChevronRight, MessageSquare, Zap,
+  LogOut, Menu, X, Bell, MessageSquare, Zap,
   AlertTriangle, CheckCircle,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api.js";
 
@@ -17,7 +17,7 @@ const navItems = [
   { href: "/workout-plans", label: "Workout Plans", icon: Dumbbell },
   { href: "/staff", label: "Staff Panel", icon: Zap },
   { href: "/branding", label: "Branding Studio", icon: Palette },
-  { href: "/notifications", label: "Notifications", icon: MessageSquare },
+  { href: "/alerts", label: "Alerts", icon: Bell },
 ];
 
 interface DashboardStats { pendingPayments: number; expiredMembers: number; }
@@ -46,9 +46,15 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   });
 
   const alertCount = (stats?.expiredMembers ?? 0) + (stats?.pendingPayments ? 1 : 0);
-  const primary = branding?.primaryColor ?? "#f97316";
-  const sidebarBg = branding?.sidebarColor ?? "#0a0f1e";
+  const primary = branding?.primaryColor ?? "#dc2626";
+  const sidebarBg = branding?.sidebarColor ?? "#0a0005";
+  const mainBg = branding?.secondaryColor ?? "#0d0005";
   const gymName = branding?.gymName ?? "GymFlow HQ";
+
+  useEffect(() => {
+    document.documentElement.style.setProperty("--gym-primary", primary);
+    document.documentElement.style.setProperty("--gym-sidebar", sidebarBg);
+  }, [primary, sidebarBg]);
 
   function handleLogout() {
     clearAuth();
@@ -96,13 +102,29 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
 
           {user && (
-            <div className="mt-3 px-3 py-2.5 rounded-xl bg-white/8 border border-white/8 backdrop-blur-sm">
-              <p className="text-xs text-white/50 truncate leading-tight">{user.email}</p>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" />
-                <p className="text-xs font-medium capitalize" style={{ color: primary }}>
-                  {user.role?.replace("_", " ") ?? "staff"}
-                </p>
+            <div className="mt-3 px-3 py-2.5 rounded-xl bg-white/8 border border-white/8 backdrop-blur-sm flex items-center gap-2.5">
+              {branding?.thumbnailUrl ? (
+                <img
+                  src={branding.thumbnailUrl}
+                  alt="Gym"
+                  className="w-8 h-8 rounded-lg object-cover flex-shrink-0"
+                  style={{ boxShadow: `0 2px 8px ${primary}40` }}
+                  onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-xs font-bold text-white"
+                  style={{ background: `${primary}40` }}>
+                  {(gymName[0] ?? "G").toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="text-xs text-white/50 truncate leading-tight">{user.email}</p>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" />
+                  <p className="text-xs font-medium capitalize" style={{ color: primary }}>
+                    {user.role?.replace("_", " ") ?? "staff"}
+                  </p>
+                </div>
               </div>
             </div>
           )}
@@ -168,7 +190,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="flex h-screen bg-slate-950 overflow-hidden">
+    <div className="flex h-screen overflow-hidden" style={{ background: mainBg }}>
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex flex-col w-60 flex-shrink-0 border-r border-white/5">
         <SidebarContent />
@@ -229,7 +251,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               {notifOpen && (
                 <div className="absolute right-0 top-full mt-2 w-72 bg-slate-800 border border-white/10 rounded-2xl shadow-2xl z-50 overflow-hidden">
                   <div className="p-3 border-b border-white/5 flex items-center justify-between">
-                    <p className="text-sm font-semibold text-white">Notifications</p>
+                    <p className="text-sm font-semibold text-white">Alerts</p>
                     <button onClick={() => setNotifOpen(false)} className="text-white/30 hover:text-white p-1 rounded-lg transition-colors">
                       <X className="w-3.5 h-3.5" />
                     </button>

@@ -112,7 +112,7 @@ export default function NotificationsPage() {
     <div className="space-y-5 max-w-3xl">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">Notifications</h1>
+          <h1 className="text-2xl font-bold text-white">Alerts</h1>
           <p className="text-slate-400 text-sm mt-0.5">WhatsApp direct alerts · reminder rules · message templates</p>
         </div>
         <button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}

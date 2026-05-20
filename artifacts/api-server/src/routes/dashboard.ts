@@ -28,7 +28,7 @@ router.get("/stats", async (req, res) => {
     const expiredMembers = members.filter(m => m.status === "expired").length;
     const newMembersThisMonth = members.filter(m => m.joinedAt >= startOfMonth).length;
 
-    const thisMonthPayments = payments.filter(p => p.createdAt >= startOfMonth);
+    const thisMonthPayments = payments.filter(p => p.createdAt >= startOfMonth && p.status === "paid");
     const monthlyRevenue = thisMonthPayments.reduce((sum, p) => sum + Number(p.amount), 0);
     const pendingPayments = payments.filter(p => p.status !== "paid").reduce((sum, p) => sum + Number(p.amount), 0);
 
@@ -93,7 +93,7 @@ router.get("/revenue-chart", async (req, res) => {
       const start = new Date(d.getFullYear(), d.getMonth(), 1);
       const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
       const revenue = payments
-        .filter(p => p.createdAt >= start && p.createdAt <= end)
+        .filter(p => p.createdAt >= start && p.createdAt <= end && p.status === "paid")
         .reduce((sum, p) => sum + Number(p.amount), 0);
       result.push({ month, revenue });
     }
