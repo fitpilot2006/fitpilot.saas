@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, membersTable, attendanceTable, paymentsTable, workoutPlansTable, gymsTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth.js";
 
 const router = Router();
@@ -9,14 +9,12 @@ router.use(requireAuth);
 router.get("/stats", async (req, res) => {
   try {
     const gymId = req.gymId!;
-
     const [members, payments, workoutPlans, gym] = await Promise.all([
       db.query.membersTable.findMany({ where: eq(membersTable.gymId, gymId) }),
       db.query.paymentsTable.findMany({ where: eq(paymentsTable.gymId, gymId) }),
       db.query.workoutPlansTable.findMany({ where: eq(workoutPlansTable.gymId, gymId) }),
       db.query.gymsTable.findFirst({ where: eq(gymsTable.id, gymId) }),
     ]);
-
     const now = new Date();
     const startOfDay = new Date(now); startOfDay.setHours(0, 0, 0, 0);
     const endOfDay = new Date(now); endOfDay.setHours(23, 59, 59, 999);
@@ -30,11 +28,8 @@ router.get("/stats", async (req, res) => {
     const expiredMembers = members.filter(m => m.status === "expired").length;
     const newMembersThisMonth = members.filter(m => m.joinedAt >= startOfMonth).length;
 
-    // ALL payments this month count as revenue (not just paid ones)
     const thisMonthPayments = payments.filter(p => p.createdAt >= startOfMonth);
     const monthlyRevenue = thisMonthPayments.reduce((sum, p) => sum + Number(p.amount), 0);
-
-    // Keep pendingPayments for alert purposes only (unpaid payments count)
     const pendingPayments = payments.filter(p => p.status !== "paid").reduce((sum, p) => sum + Number(p.amount), 0);
 
     res.json({
@@ -53,11 +48,11 @@ router.get("/expiring-memberships", async (req, res) => {
     const gymId = req.gymId!;
     const members = await db.query.membersTable.findMany({ where: eq(membersTable.gymId, gymId) });
     const now = new Date();
-    const in30Days = new Date(now); in30Days.setDate(in30Days.getDate() + 30);
+    const in7Days = new Date(now); in7Days.setDate(in7Days.getDate() + 7);
 
     const expiring = members.filter(m => {
       const exp = new Date(m.membershipExpiry);
-      return m.status === "active" && exp >= now && exp <= in30Days;
+      return m.status === "active" && exp >= now && exp <= in7Days;
     });
 
     res.json(expiring.map(m => ({
@@ -71,14 +66,25 @@ router.get("/expiring-memberships", async (req, res) => {
   }
 });
 
+router.get("/recent-checkins", async (req, res) => {
+  try {
+    const gymId = req.gymId!;
+    const records = await db.query.attendanceTable.findMany({
+      where: eq(attendanceTable.gymId, gymId),
+      orderBy: [desc(attendanceTable.checkInAt)],
+      limit: 8,
+    });
+    res.json(records);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.get("/revenue-chart", async (req, res) => {
   try {
     const gymId = req.gymId!;
-    // ALL payments count as revenue (not just paid ones)
-    const payments = await db.query.paymentsTable.findMany({
-      where: eq(paymentsTable.gymId, gymId),
-    });
-
+    const payments = await db.query.paymentsTable.findMany({ where: eq(paymentsTable.gymId, gymId) });
     const now = new Date();
     const result = [];
     for (let i = 5; i >= 0; i--) {
@@ -102,7 +108,6 @@ router.get("/attendance-chart", async (req, res) => {
   try {
     const gymId = req.gymId!;
     const records = await db.query.attendanceTable.findMany({ where: eq(attendanceTable.gymId, gymId) });
-
     const now = new Date();
     const result = [];
     for (let i = 6; i >= 0; i--) {

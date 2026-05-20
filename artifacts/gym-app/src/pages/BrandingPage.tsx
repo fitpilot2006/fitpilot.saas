@@ -21,6 +21,7 @@ const THEME_PRESETS = [
   { name: "royal-purple", label: "Royal Purple", primary: "#8b5cf6", secondary: "#0f0a1e", sidebar: "#0a0816", accent: "#a78bfa" },
   { name: "premium-gold", label: "Premium Gold", primary: "#f59e0b", secondary: "#111008", sidebar: "#0a0900", accent: "#fbbf24" },
   { name: "rose-red", label: "Rose Red", primary: "#f43f5e", secondary: "#120a0c", sidebar: "#0f0508", accent: "#fb7185" },
+  { name: "custom", label: "Custom Theme", primary: "", secondary: "", sidebar: "", accent: "" },
 ];
 
 const FONTS = ["Inter", "Poppins", "Roboto", "Montserrat", "DM Sans", "Nunito", "Raleway", "Outfit"];
@@ -137,6 +138,11 @@ export default function BrandingPage() {
   }
 
   function applyTheme(preset: typeof THEME_PRESETS[0]) {
+    if (preset.name === "custom") {
+      setForm(f => ({ ...f, themeName: "custom" }));
+      setSection("colors");
+      return;
+    }
     setForm(f => ({
       ...f,
       themeName: preset.name,
@@ -258,11 +264,20 @@ export default function BrandingPage() {
                     </div>
                   )}
                   <div className="flex gap-1.5">
-                    <div className="w-6 h-6 rounded-md shadow" style={{ background: preset.primary }} />
-                    <div className="w-6 h-6 rounded-md shadow" style={{ background: preset.accent }} />
-                    <div className="w-6 h-6 rounded-md shadow" style={{ background: preset.sidebar }} />
+                    {preset.name === "custom" ? (
+                      <div className="w-6 h-6 rounded-md shadow" style={{ background: "linear-gradient(135deg, #f97316, #8b5cf6, #3b82f6, #22c55e)" }} />
+                    ) : (
+                      <>
+                        <div className="w-6 h-6 rounded-md shadow" style={{ background: preset.primary }} />
+                        <div className="w-6 h-6 rounded-md shadow" style={{ background: preset.accent }} />
+                        <div className="w-6 h-6 rounded-md shadow" style={{ background: preset.sidebar }} />
+                      </>
+                    )}
                   </div>
                   <p className="text-xs font-medium text-white">{preset.label}</p>
+                  {preset.name === "custom" && (
+                    <p className="text-xs text-slate-500">Pick your own colors →</p>
+                  )}
                 </button>
               ))}
             </div>

@@ -269,7 +269,7 @@ router2.get("/", async (req, res) => {
     const { status, search } = req.query;
     let members = await db2.query.membersTable.findMany({
       where: eq2(membersTable.gymId, gymId),
-      orderBy: (t, { desc }) => [desc(t.joinedAt)]
+      orderBy: (t, { desc: desc2 }) => [desc2(t.joinedAt)]
     });
     if (status) members = members.filter((m) => m.status === status);
     if (search) {
@@ -384,7 +384,7 @@ router3.get("/", async (req, res) => {
     const { memberId, date } = req.query;
     let records = await db3.query.attendanceTable.findMany({
       where: eq3(attendanceTable.gymId, gymId),
-      orderBy: (t, { desc }) => [desc(t.checkInAt)]
+      orderBy: (t, { desc: desc2 }) => [desc2(t.checkInAt)]
     });
     if (memberId) records = records.filter((r) => r.memberId === Number(memberId));
     if (date) {
@@ -481,7 +481,7 @@ router4.get("/", async (req, res) => {
     const { memberId, status } = req.query;
     let payments = await db4.query.paymentsTable.findMany({
       where: eq4(paymentsTable.gymId, gymId),
-      orderBy: (t, { desc }) => [desc(t.createdAt)]
+      orderBy: (t, { desc: desc2 }) => [desc2(t.createdAt)]
     });
     if (memberId) payments = payments.filter((p) => p.memberId === Number(memberId));
     if (status) payments = payments.filter((p) => p.status === status);
@@ -587,7 +587,7 @@ router5.get("/", async (req, res) => {
     const gymId = req.gymId;
     const plans = await db5.query.workoutPlansTable.findMany({
       where: eq5(workoutPlansTable.gymId, gymId),
-      orderBy: (t, { desc }) => [desc(t.createdAt)]
+      orderBy: (t, { desc: desc2 }) => [desc2(t.createdAt)]
     });
     res.json(plans.map((p) => ({
       id: p.id,
@@ -811,7 +811,7 @@ var branding_default = router6;
 // src/routes/dashboard.ts
 import { Router as Router7 } from "express";
 import { db as db7, membersTable as membersTable3, attendanceTable as attendanceTable2, paymentsTable as paymentsTable2, workoutPlansTable as workoutPlansTable2, gymsTable as gymsTable3 } from "@workspace/db";
-import { eq as eq7 } from "drizzle-orm";
+import { eq as eq7, desc } from "drizzle-orm";
 var router7 = Router7();
 router7.use(requireAuth);
 router7.get("/stats", async (req, res) => {
@@ -859,11 +859,11 @@ router7.get("/expiring-memberships", async (req, res) => {
     const gymId = req.gymId;
     const members = await db7.query.membersTable.findMany({ where: eq7(membersTable3.gymId, gymId) });
     const now = /* @__PURE__ */ new Date();
-    const in30Days = new Date(now);
-    in30Days.setDate(in30Days.getDate() + 30);
+    const in7Days = new Date(now);
+    in7Days.setDate(in7Days.getDate() + 7);
     const expiring = members.filter((m) => {
       const exp = new Date(m.membershipExpiry);
-      return m.status === "active" && exp >= now && exp <= in30Days;
+      return m.status === "active" && exp >= now && exp <= in7Days;
     });
     res.json(expiring.map((m) => ({
       id: m.id,
@@ -879,12 +879,24 @@ router7.get("/expiring-memberships", async (req, res) => {
     res.status(500).json({ error: "Internal server error" });
   }
 });
+router7.get("/recent-checkins", async (req, res) => {
+  try {
+    const gymId = req.gymId;
+    const records = await db7.query.attendanceTable.findMany({
+      where: eq7(attendanceTable2.gymId, gymId),
+      orderBy: [desc(attendanceTable2.checkInAt)],
+      limit: 8
+    });
+    res.json(records);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
 router7.get("/revenue-chart", async (req, res) => {
   try {
     const gymId = req.gymId;
-    const payments = await db7.query.paymentsTable.findMany({
-      where: eq7(paymentsTable2.gymId, gymId)
-    });
+    const payments = await db7.query.paymentsTable.findMany({ where: eq7(paymentsTable2.gymId, gymId) });
     const now = /* @__PURE__ */ new Date();
     const result = [];
     for (let i = 5; i >= 0; i--) {
@@ -987,12 +999,12 @@ router8.post("/auth/login", async (req, res) => {
 router8.use(requirePlatformAdmin);
 router8.get("/gyms", async (req, res) => {
   try {
-    const gyms = await db8.query.gymsTable.findMany({ orderBy: (t, { desc }) => [desc(t.createdAt)] });
+    const gyms = await db8.query.gymsTable.findMany({ orderBy: (t, { desc: desc2 }) => [desc2(t.createdAt)] });
     const result = await Promise.all(gyms.map(async (g) => {
       const members = await db8.query.membersTable.findMany({ where: eq8(membersTable4.gymId, g.id) });
       const activeSub = await db8.query.gymSubscriptionsTable.findFirst({
         where: eq8(gymSubscriptionsTable.gymId, g.id),
-        orderBy: (t, { desc }) => [desc(t.createdAt)]
+        orderBy: (t, { desc: desc2 }) => [desc2(t.createdAt)]
       });
       return {
         id: g.id,
@@ -1040,7 +1052,7 @@ router8.patch("/gyms/:id", async (req, res) => {
 });
 router8.get("/access-codes", async (req, res) => {
   try {
-    const codes = await db8.query.accessCodesTable.findMany({ orderBy: (t, { desc }) => [desc(t.createdAt)] });
+    const codes = await db8.query.accessCodesTable.findMany({ orderBy: (t, { desc: desc2 }) => [desc2(t.createdAt)] });
     res.json(codes);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -1083,7 +1095,7 @@ router8.delete("/access-codes/:id", async (req, res) => {
 });
 router8.get("/subscriptions", async (req, res) => {
   try {
-    const subs = await db8.query.gymSubscriptionsTable.findMany({ orderBy: (t, { desc }) => [desc(t.createdAt)] });
+    const subs = await db8.query.gymSubscriptionsTable.findMany({ orderBy: (t, { desc: desc2 }) => [desc2(t.createdAt)] });
     const withGym = await Promise.all(subs.map(async (s) => {
       const gym = await db8.query.gymsTable.findFirst({ where: eq8(gymsTable4.id, s.gymId) });
       return { ...s, gymName: gym?.name ?? "Unknown" };
@@ -1142,7 +1154,7 @@ router8.get("/stats", async (req, res) => {
 router8.get("/applications", async (req, res) => {
   try {
     const apps = await db8.query.gymApplicationsTable.findMany({
-      orderBy: (t, { desc }) => [desc(t.createdAt)]
+      orderBy: (t, { desc: desc2 }) => [desc2(t.createdAt)]
     });
     res.json(apps);
   } catch (err) {

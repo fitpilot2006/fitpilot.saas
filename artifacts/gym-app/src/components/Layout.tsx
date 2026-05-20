@@ -21,7 +21,10 @@ const navItems = [
 ];
 
 interface DashboardStats { pendingPayments: number; expiredMembers: number; }
-interface Branding { gymName: string; logoUrl: string | null; primaryColor: string; sidebarColor: string | null; }
+interface Branding {
+  gymName: string; logoUrl: string | null; bannerUrl: string | null;
+  thumbnailUrl: string | null; primaryColor: string; sidebarColor: string | null;
+}
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -54,41 +57,56 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full" style={{ background: sidebarBg }}>
-      {/* Gym Logo & Name */}
-      <div className="px-4 py-5 border-b border-white/5">
-        <div className="flex items-center gap-3">
-          {branding?.logoUrl ? (
+      {/* Gym Header — shows banner as background if available */}
+      <div className="relative border-b border-white/5 overflow-hidden">
+        {branding?.bannerUrl && (
+          <>
             <img
-              src={branding.logoUrl}
-              alt={gymName}
-              className="w-9 h-9 rounded-xl object-cover flex-shrink-0 shadow-lg"
-              style={{ boxShadow: `0 4px 14px ${primary}30` }}
+              src={branding.bannerUrl}
+              alt=""
+              className="absolute inset-0 w-full h-full object-cover"
+              onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
             />
-          ) : (
-            <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg"
-              style={{ background: primary, boxShadow: `0 4px 14px ${primary}40` }}
-            >
-              <Dumbbell className="text-white w-4.5 h-4.5" />
+            <div className="absolute inset-0 bg-gradient-to-b from-black/65 via-black/75 to-black/90" />
+          </>
+        )}
+
+        <div className="relative z-10 px-4 py-5">
+          <div className="flex items-center gap-3">
+            {branding?.logoUrl ? (
+              <img
+                src={branding.logoUrl}
+                alt={gymName}
+                className="w-10 h-10 rounded-xl object-cover flex-shrink-0 shadow-lg"
+                style={{ boxShadow: `0 4px 14px ${primary}40` }}
+                onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
+              />
+            ) : (
+              <div
+                className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg"
+                style={{ background: primary, boxShadow: `0 4px 14px ${primary}50` }}
+              >
+                <Dumbbell className="text-white w-5 h-5" />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-white truncate leading-tight">{gymName}</p>
+              <p className="text-xs text-white/40 mt-0.5">Management Portal</p>
+            </div>
+          </div>
+
+          {user && (
+            <div className="mt-3 px-3 py-2.5 rounded-xl bg-white/8 border border-white/8 backdrop-blur-sm">
+              <p className="text-xs text-white/50 truncate leading-tight">{user.email}</p>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" />
+                <p className="text-xs font-medium capitalize" style={{ color: primary }}>
+                  {user.role?.replace("_", " ") ?? "staff"}
+                </p>
+              </div>
             </div>
           )}
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-white truncate leading-tight">{gymName}</p>
-            <p className="text-xs text-white/30 mt-0.5">Management</p>
-          </div>
         </div>
-
-        {user && (
-          <div className="mt-3 px-3 py-2.5 rounded-xl bg-white/5 border border-white/5">
-            <p className="text-xs text-white/50 truncate leading-tight">{user.email}</p>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" />
-              <p className="text-xs font-medium capitalize" style={{ color: primary }}>
-                {user.role?.replace("_", " ") ?? "staff"}
-              </p>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Nav */}
@@ -101,9 +119,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               href={href}
               onClick={() => setMobileOpen(false)}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 group ${
-                active
-                  ? "text-white shadow-lg"
-                  : "text-white/40 hover:bg-white/5 hover:text-white/80"
+                active ? "text-white shadow-lg" : "text-white/40 hover:bg-white/5 hover:text-white/80"
               }`}
               style={active ? { background: `${primary}22`, color: "white" } : {}}
             >
@@ -116,9 +132,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <Icon className="w-3.5 h-3.5" style={active ? { color: "white" } : {}} />
               </div>
               <span className="flex-1 truncate">{label}</span>
-              {active && (
-                <div className="w-1.5 h-1.5 rounded-full bg-white/60 flex-shrink-0" />
-              )}
+              {active && <div className="w-1.5 h-1.5 rounded-full bg-white/60 flex-shrink-0" />}
             </Link>
           );
         })}
@@ -136,7 +150,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <p className="text-xs text-white/40">{stats.expiredMembers} expired memberships</p>
             )}
             {stats.pendingPayments > 0 && (
-              <p className="text-xs text-white/40">Pending revenue outstanding</p>
+              <p className="text-xs text-white/40">Outstanding payments pending</p>
             )}
           </div>
         )}
@@ -189,7 +203,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </button>
             <div className="lg:hidden flex items-center gap-2">
               {branding?.logoUrl ? (
-                <img src={branding.logoUrl} alt={gymName} className="w-6 h-6 rounded-lg object-cover" />
+                <img src={branding.logoUrl} alt={gymName} className="w-6 h-6 rounded-lg object-cover"
+                  onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
               ) : (
                 <div className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ background: primary }}>
                   <Dumbbell className="text-white w-3.5 h-3.5" />
@@ -233,7 +248,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                       <div className="flex gap-2.5 p-2.5 hover:bg-white/5 rounded-xl cursor-pointer transition-colors">
                         <CreditCard className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
                         <div>
-                          <p className="text-xs text-white font-medium">Pending revenue outstanding</p>
+                          <p className="text-xs text-white font-medium">Payments awaiting collection</p>
                           <p className="text-xs text-white/40 mt-0.5">Review the payments page</p>
                         </div>
                       </div>

@@ -2,7 +2,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Users, UserCheck, TrendingUp, Calendar, CreditCard, Dumbbell,
   AlertTriangle, Activity, ArrowUpRight, Copy, CheckCheck, RefreshCw,
+  UserPlus, QrCode, Zap, Clock,
 } from "lucide-react";
+import { Link } from "wouter";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 import { api } from "../lib/api.js";
 import { formatCurrency, formatDate, daysUntil } from "../lib/utils.js";
@@ -14,6 +16,7 @@ interface DashboardStats {
   totalWorkoutPlans: number; newMembersThisMonth: number; memberJoinCode?: string;
 }
 interface Member { id: number; name: string; email: string; membershipExpiry: string; membershipType: string; }
+interface RecentCheckin { id: number; memberId: number; memberName: string; checkInAt: string; }
 interface DataPoint { date: string; count: number; }
 interface RevenuePoint { month: string; revenue: number; }
 
@@ -33,12 +36,11 @@ function StatCard({ icon: Icon, label, value, sub, color = "orange", trend }: {
 }) {
   const c = COLOR_MAP[color];
   return (
-    <div className={`relative bg-slate-800/50 backdrop-blur border ${c.border} rounded-2xl p-5 hover:border-opacity-50 transition-all duration-200 group overflow-hidden`}>
-      {/* Glow accent */}
-      <div
-        className="absolute inset-x-0 -top-px h-px opacity-60"
-        style={{ background: `linear-gradient(90deg, transparent, ${c.glow}80, transparent)` }}
-      />
+    <div className={`relative bg-slate-800/50 backdrop-blur border ${c.border} rounded-2xl p-5 hover:border-opacity-60 transition-all duration-200 group overflow-hidden hover:-translate-y-0.5`}>
+      <div className="absolute inset-x-0 -top-px h-px opacity-50"
+        style={{ background: `linear-gradient(90deg, transparent, ${c.glow}80, transparent)` }} />
+      <div className="absolute -bottom-4 -right-4 w-16 h-16 rounded-full opacity-5 group-hover:opacity-10 transition-opacity"
+        style={{ background: c.glow }} />
       <div className="flex items-start justify-between">
         <div className="flex-1 min-w-0">
           <p className="text-xs font-medium text-slate-400 uppercase tracking-wider truncate">{label}</p>
@@ -75,6 +77,16 @@ const CustomTooltip = ({ active, payload, label }: any) => {
   return null;
 };
 
+function Avatar({ name }: { name: string }) {
+  const initials = name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
+  const colors = ["bg-orange-500", "bg-violet-500", "bg-blue-500", "bg-emerald-500", "bg-rose-500"];
+  return (
+    <div className={`w-7 h-7 ${colors[name.charCodeAt(0) % colors.length]} rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0`}>
+      {initials}
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const qc = useQueryClient();
   const [copied, setCopied] = useState(false);
@@ -100,6 +112,11 @@ export default function DashboardPage() {
     queryFn: () => api.get("/dashboard/revenue-chart"),
     refetchInterval: 60_000,
   });
+  const { data: recentCheckins = [] } = useQuery<RecentCheckin[]>({
+    queryKey: ["recent-checkins"],
+    queryFn: () => api.get("/dashboard/recent-checkins"),
+    refetchInterval: 30_000,
+  });
 
   function copyCode() {
     if (stats?.memberJoinCode) {
@@ -116,6 +133,7 @@ export default function DashboardPage() {
       qc.invalidateQueries({ queryKey: ["expiring-memberships"] }),
       qc.invalidateQueries({ queryKey: ["attendance-chart"] }),
       qc.invalidateQueries({ queryKey: ["revenue-chart"] }),
+      qc.invalidateQueries({ queryKey: ["recent-checkins"] }),
     ]);
     setTimeout(() => setRefreshing(false), 800);
   }
@@ -147,8 +165,16 @@ export default function DashboardPage() {
     ? Math.round((stats.todayAttendance / stats.totalMembers) * 100)
     : 0;
 
+  const quickActions = [
+    { label: "Add Member", sub: "Register new", icon: UserPlus, href: "/members", color: "blue" },
+    { label: "Payments", sub: "Record & track", icon: CreditCard, href: "/payments", color: "purple" },
+    { label: "QR Scanner", sub: "Check-in", icon: QrCode, href: "/staff", color: "orange" },
+    { label: "Workouts", sub: "Manage plans", icon: Dumbbell, href: "/workout-plans", color: "green" },
+  ] as const;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Dashboard</h1>
@@ -156,10 +182,8 @@ export default function DashboardPage() {
             {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
           </p>
         </div>
-        <button
-          onClick={handleRefresh}
-          className="flex items-center gap-2 text-xs text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 px-3 py-2 rounded-xl transition-all"
-        >
+        <button onClick={handleRefresh}
+          className="flex items-center gap-2 text-xs text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 px-3 py-2 rounded-xl transition-all">
           <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
           Refresh
         </button>
@@ -167,7 +191,7 @@ export default function DashboardPage() {
 
       {/* Member Join Code Banner */}
       {stats?.memberJoinCode && (
-        <div className="relative overflow-hidden bg-gradient-to-r from-orange-500/15 via-amber-500/10 to-transparent border border-orange-500/25 rounded-2xl p-4">
+        <div className="relative overflow-hidden bg-gradient-to-r from-orange-500/15 via-amber-500/8 to-transparent border border-orange-500/25 rounded-2xl p-4">
           <div className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-orange-400 to-amber-500 rounded-l-2xl" />
           <div className="flex items-center justify-between gap-4 pl-2">
             <div>
@@ -175,10 +199,8 @@ export default function DashboardPage() {
               <p className="text-2xl font-bold text-white font-mono mt-0.5 tracking-[0.3em]">{stats.memberJoinCode}</p>
               <p className="text-xs text-slate-400 mt-0.5">Share with new members to join your gym</p>
             </div>
-            <button
-              onClick={copyCode}
-              className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white text-sm font-semibold px-4 py-2 rounded-xl transition-all shadow-lg shadow-orange-500/25 flex-shrink-0"
-            >
+            <button onClick={copyCode}
+              className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white text-sm font-semibold px-4 py-2 rounded-xl transition-all shadow-lg shadow-orange-500/25 flex-shrink-0">
               {copied ? <CheckCheck className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
               {copied ? "Copied!" : "Copy"}
             </button>
@@ -202,6 +224,28 @@ export default function DashboardPage() {
           sub="Active programs" />
         <StatCard icon={Activity} label="Attendance Rate" value={`${attendanceRate}%`} color="green"
           sub="Today vs total" />
+        <StatCard icon={UserPlus} label="New This Month" value={stats?.newMembersThisMonth ?? 0} color="orange"
+          sub="Recent joins" />
+      </div>
+
+      {/* Quick Actions */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {quickActions.map(({ label, sub, icon: Icon, href, color }) => {
+          const c = COLOR_MAP[color];
+          return (
+            <Link key={href} href={href}>
+              <div className={`flex items-center gap-3 ${c.bg} hover:opacity-90 border ${c.border} hover:border-opacity-60 rounded-2xl p-4 cursor-pointer transition-all group hover:-translate-y-0.5 active:scale-[0.98]`}>
+                <div className={`w-9 h-9 bg-black/20 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform`}>
+                  <Icon className={`w-4.5 h-4.5 ${c.text}`} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-white truncate">{label}</p>
+                  <p className="text-xs text-slate-500 truncate">{sub}</p>
+                </div>
+              </div>
+            </Link>
+          );
+        })}
       </div>
 
       {/* Charts Row */}
@@ -222,7 +266,7 @@ export default function DashboardPage() {
               <AreaChart data={chartAttendance} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="attendGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#f97316" stopOpacity={0.25} />
+                    <stop offset="5%" stopColor="#f97316" stopOpacity={0.3} />
                     <stop offset="95%" stopColor="#f97316" stopOpacity={0} />
                   </linearGradient>
                 </defs>
@@ -230,10 +274,10 @@ export default function DashboardPage() {
                 <XAxis dataKey="name" tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
                 <Tooltip content={<CustomTooltip />} />
-                <Area type="monotone" dataKey="value" stroke="#f97316" strokeWidth={2}
+                <Area type="monotone" dataKey="value" stroke="#f97316" strokeWidth={2.5}
                   fill="url(#attendGrad)"
-                  dot={{ fill: "#f97316", r: 3, strokeWidth: 0 }}
-                  activeDot={{ r: 5, fill: "#f97316", strokeWidth: 2, stroke: "#0f172a" }} />
+                  dot={{ fill: "#f97316", r: 3.5, strokeWidth: 0 }}
+                  activeDot={{ r: 6, fill: "#f97316", strokeWidth: 2, stroke: "#0f172a" }} />
               </AreaChart>
             </ResponsiveContainer>
           ) : (
@@ -249,7 +293,7 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between mb-5">
             <div>
               <h2 className="text-sm font-semibold text-white">Revenue — Last 6 Months</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Collected payments only</p>
+              <p className="text-xs text-slate-500 mt-0.5">All payments this month</p>
             </div>
             <div className="p-2 bg-violet-500/10 rounded-xl">
               <TrendingUp className="w-4 h-4 text-violet-400" />
@@ -260,15 +304,15 @@ export default function DashboardPage() {
               <BarChart data={chartRevenue} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.9} />
-                    <stop offset="100%" stopColor="#6d28d9" stopOpacity={0.6} />
+                    <stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.95} />
+                    <stop offset="100%" stopColor="#6d28d9" stopOpacity={0.65} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#ffffff06" />
                 <XAxis dataKey="name" tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} />
                 <Tooltip content={<CustomTooltip />} />
-                <Bar dataKey="value" fill="url(#revGrad)" radius={[5, 5, 0, 0]} />
+                <Bar dataKey="value" fill="url(#revGrad)" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           ) : (
@@ -281,14 +325,14 @@ export default function DashboardPage() {
       </div>
 
       {/* Bottom Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Expiring Memberships */}
         <div className="bg-slate-800/50 border border-white/5 rounded-2xl p-5">
           <div className="flex items-center gap-2 mb-4">
             <div className="p-1.5 bg-amber-500/10 rounded-lg">
               <AlertTriangle className="w-4 h-4 text-amber-400" />
             </div>
-            <h2 className="text-sm font-semibold text-white">Expiring Soon</h2>
+            <h2 className="text-sm font-semibold text-white">Expiring in 7 Days</h2>
             {expiring && expiring.length > 0 && (
               <span className="ml-auto text-xs bg-amber-500/15 text-amber-400 px-2.5 py-0.5 rounded-full border border-amber-500/25">
                 {expiring.length}
@@ -299,22 +343,19 @@ export default function DashboardPage() {
             <div className="space-y-1">
               {expiring.slice(0, 6).map(m => {
                 const days = daysUntil(m.membershipExpiry);
-                const isUrgent = days <= 3;
-                const isSoon = days <= 7;
+                const isUrgent = days <= 2;
                 return (
                   <div key={m.id}
                     className={`flex items-center justify-between py-2.5 px-3 rounded-xl transition-colors ${
-                      isUrgent ? "bg-red-500/8 border border-red-500/15" :
-                      isSoon ? "bg-amber-500/8 border border-amber-500/15" :
-                      "hover:bg-white/3 border border-transparent"
+                      isUrgent ? "bg-red-500/8 border border-red-500/15" : "bg-amber-500/6 border border-amber-500/12"
                     }`}>
                     <div>
                       <p className="text-sm font-medium text-white">{m.name}</p>
                       <p className="text-xs text-slate-500 capitalize">{m.membershipType}</p>
                     </div>
                     <div className="text-right">
-                      <p className={`text-sm font-bold ${isUrgent ? "text-red-400" : isSoon ? "text-amber-400" : "text-slate-300"}`}>
-                        {days <= 0 ? "Expired" : `${days}d`}
+                      <p className={`text-sm font-bold ${isUrgent ? "text-red-400" : "text-amber-400"}`}>
+                        {days <= 0 ? "Today!" : `${days}d`}
                       </p>
                       <p className="text-xs text-slate-500">{formatDate(m.membershipExpiry)}</p>
                     </div>
@@ -327,7 +368,7 @@ export default function DashboardPage() {
               <div className="w-10 h-10 bg-emerald-500/10 rounded-full flex items-center justify-center">
                 <CheckCheck className="w-5 h-5 text-emerald-400" />
               </div>
-              <p className="text-sm text-slate-400">All memberships are healthy</p>
+              <p className="text-sm text-slate-400">No memberships expiring soon</p>
             </div>
           )}
         </div>
@@ -349,26 +390,61 @@ export default function DashboardPage() {
                 <div className="h-2 bg-slate-700/60 rounded-full overflow-hidden">
                   <div
                     className={`h-full ${bg} rounded-full transition-all duration-700`}
-                    style={{
-                      width: `${total > 0 ? Math.min((value / total) * 100, 100) : 0}%`,
-                      boxShadow: `0 0 8px ${color}60`,
-                    }}
+                    style={{ width: `${total > 0 ? Math.min((value / total) * 100, 100) : 0}%`, boxShadow: `0 0 8px ${color}60` }}
                   />
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="mt-5 pt-4 border-t border-white/5 grid grid-cols-2 gap-3">
-            <div className="bg-amber-500/8 border border-amber-500/20 rounded-xl p-3 text-center">
-              <p className="text-xs text-slate-500 mb-1">Pending Revenue</p>
-              <p className="text-base font-bold text-amber-400">{formatCurrency(stats?.pendingPayments ?? 0)}</p>
-            </div>
+          <div className="mt-5 pt-4 border-t border-white/5">
             <div className="bg-emerald-500/8 border border-emerald-500/20 rounded-xl p-3 text-center">
-              <p className="text-xs text-slate-500 mb-1">This Month</p>
-              <p className="text-base font-bold text-emerald-400">{formatCurrency(stats?.monthlyRevenue ?? 0)}</p>
+              <p className="text-xs text-slate-500 mb-0.5">Revenue This Month</p>
+              <p className="text-xl font-bold text-emerald-400">{formatCurrency(stats?.monthlyRevenue ?? 0)}</p>
             </div>
           </div>
+        </div>
+
+        {/* Recent Activity */}
+        <div className="bg-slate-800/50 border border-white/5 rounded-2xl p-5">
+          <div className="flex items-center gap-2 mb-4">
+            <div className="p-1.5 bg-blue-500/10 rounded-lg">
+              <Clock className="w-4 h-4 text-blue-400" />
+            </div>
+            <h2 className="text-sm font-semibold text-white">Recent Activity</h2>
+          </div>
+          {recentCheckins.length > 0 ? (
+            <div className="space-y-1.5">
+              {recentCheckins.map(c => {
+                const time = new Date(c.checkInAt);
+                const now = new Date();
+                const diffMs = now.getTime() - time.getTime();
+                const diffMin = Math.floor(diffMs / 60000);
+                const timeStr = diffMin < 1 ? "just now" :
+                  diffMin < 60 ? `${diffMin}m ago` :
+                  diffMin < 1440 ? `${Math.floor(diffMin / 60)}h ago` :
+                  `${Math.floor(diffMin / 1440)}d ago`;
+                return (
+                  <div key={c.id} className="flex items-center gap-2.5 py-2 border-b border-white/5 last:border-0">
+                    <Avatar name={c.memberName} />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-medium text-white truncate">{c.memberName}</p>
+                      <div className="flex items-center gap-1 mt-0.5">
+                        <Zap className="w-2.5 h-2.5 text-emerald-400" />
+                        <p className="text-xs text-slate-500">Checked in</p>
+                      </div>
+                    </div>
+                    <span className="text-xs text-slate-600 flex-shrink-0">{timeStr}</span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-8 text-center gap-2">
+              <Clock className="w-8 h-8 text-slate-700" />
+              <p className="text-sm text-slate-500">No recent check-ins</p>
+            </div>
+          )}
         </div>
       </div>
     </div>
