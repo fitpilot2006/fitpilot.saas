@@ -7,9 +7,9 @@ export const workoutPlansTable = pgTable("workout_plans", {
   gymId: bigint("gym_id", { mode: "number" }).notNull(),
   name: text("name").notNull(),
   description: text("description"),
-  level: text("level").notNull().default("beginner"),
-  durationWeeks: integer("duration_weeks").notNull().default(4),
-  exercises: jsonb("exercises").notNull().default([]),
+  difficulty: text("difficulty").default("beginner"),
+  durationWeeks: integer("duration_weeks"),
+  exercises: jsonb("exercises").default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

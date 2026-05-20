@@ -6,6 +6,14 @@ import { requireAuth } from "../middlewares/auth.js";
 const router = Router();
 router.use(requireAuth);
 
+function serialize(p: typeof workoutPlansTable.$inferSelect) {
+  return {
+    id: p.id, name: p.name, description: p.description,
+    difficulty: p.difficulty, durationWeeks: p.durationWeeks,
+    exercises: p.exercises, createdAt: p.createdAt,
+  };
+}
+
 router.get("/", async (req, res) => {
   try {
     const gymId = req.gymId!;
@@ -13,12 +21,9 @@ router.get("/", async (req, res) => {
       where: eq(workoutPlansTable.gymId, gymId),
       orderBy: (t, { desc }) => [desc(t.createdAt)],
     });
-    res.json(plans.map(p => ({
-      id: p.id, name: p.name, description: p.description, level: p.level,
-      durationWeeks: p.durationWeeks, exercises: p.exercises, createdAt: p.createdAt,
-    })));
+    res.json(plans.map(serialize));
   } catch (err) {
-    console.error(err);
+    console.error("[workout-plans/get]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -26,21 +31,21 @@ router.get("/", async (req, res) => {
 router.post("/", async (req, res) => {
   try {
     const gymId = req.gymId!;
-    const { name, description, level, durationWeeks, exercises } = req.body;
-    if (!name || !level || !durationWeeks) {
-      res.status(400).json({ error: "name, level, durationWeeks required" });
+    const { name, description, difficulty, durationWeeks, exercises } = req.body;
+    if (!name) {
+      res.status(400).json({ error: "name is required" });
       return;
     }
     const [plan] = await db.insert(workoutPlansTable).values({
-      gymId, name, description: description ?? null, level, durationWeeks,
+      gymId, name,
+      description: description ?? null,
+      difficulty: difficulty ?? "beginner",
+      durationWeeks: durationWeeks ?? 4,
       exercises: exercises ?? [],
     }).returning();
-    res.status(201).json({
-      id: plan.id, name: plan.name, description: plan.description, level: plan.level,
-      durationWeeks: plan.durationWeeks, exercises: plan.exercises, createdAt: plan.createdAt,
-    });
+    res.status(201).json(serialize(plan));
   } catch (err) {
-    console.error(err);
+    console.error("[workout-plans/post]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -53,12 +58,9 @@ router.get("/:id", async (req, res) => {
       where: and(eq(workoutPlansTable.id, id), eq(workoutPlansTable.gymId, gymId)),
     });
     if (!plan) { res.status(404).json({ error: "Workout plan not found" }); return; }
-    res.json({
-      id: plan.id, name: plan.name, description: plan.description, level: plan.level,
-      durationWeeks: plan.durationWeeks, exercises: plan.exercises, createdAt: plan.createdAt,
-    });
+    res.json(serialize(plan));
   } catch (err) {
-    console.error(err);
+    console.error("[workout-plans/get-id]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -72,21 +74,19 @@ router.patch("/:id", async (req, res) => {
     });
     if (!existing) { res.status(404).json({ error: "Workout plan not found" }); return; }
 
-    const { name, description, level, durationWeeks, exercises } = req.body;
+    const { name, description, difficulty, durationWeeks, exercises } = req.body;
     const updates: Partial<typeof workoutPlansTable.$inferInsert> = {};
     if (name !== undefined) updates.name = name;
     if (description !== undefined) updates.description = description;
-    if (level !== undefined) updates.level = level;
+    if (difficulty !== undefined) updates.difficulty = difficulty;
     if (durationWeeks !== undefined) updates.durationWeeks = durationWeeks;
     if (exercises !== undefined) updates.exercises = exercises;
 
-    const [updated] = await db.update(workoutPlansTable).set(updates).where(and(eq(workoutPlansTable.id, id), eq(workoutPlansTable.gymId, gymId))).returning();
-    res.json({
-      id: updated.id, name: updated.name, description: updated.description, level: updated.level,
-      durationWeeks: updated.durationWeeks, exercises: updated.exercises, createdAt: updated.createdAt,
-    });
+    const [updated] = await db.update(workoutPlansTable).set(updates)
+      .where(and(eq(workoutPlansTable.id, id), eq(workoutPlansTable.gymId, gymId))).returning();
+    res.json(serialize(updated));
   } catch (err) {
-    console.error(err);
+    console.error("[workout-plans/patch]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -102,7 +102,7 @@ router.delete("/:id", async (req, res) => {
     await db.delete(workoutPlansTable).where(and(eq(workoutPlansTable.id, id), eq(workoutPlansTable.gymId, gymId)));
     res.status(204).send();
   } catch (err) {
-    console.error(err);
+    console.error("[workout-plans/delete]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });

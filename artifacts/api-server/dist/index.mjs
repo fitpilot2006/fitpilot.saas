@@ -589,6 +589,17 @@ import { db as db5, workoutPlansTable } from "@workspace/db";
 import { eq as eq5, and as and5 } from "drizzle-orm";
 var router5 = Router5();
 router5.use(requireAuth);
+function serialize(p) {
+  return {
+    id: p.id,
+    name: p.name,
+    description: p.description,
+    difficulty: p.difficulty,
+    durationWeeks: p.durationWeeks,
+    exercises: p.exercises,
+    createdAt: p.createdAt
+  };
+}
 router5.get("/", async (req, res) => {
   try {
     const gymId = req.gymId;
@@ -596,47 +607,31 @@ router5.get("/", async (req, res) => {
       where: eq5(workoutPlansTable.gymId, gymId),
       orderBy: (t, { desc: desc2 }) => [desc2(t.createdAt)]
     });
-    res.json(plans.map((p) => ({
-      id: p.id,
-      name: p.name,
-      description: p.description,
-      level: p.level,
-      durationWeeks: p.durationWeeks,
-      exercises: p.exercises,
-      createdAt: p.createdAt
-    })));
+    res.json(plans.map(serialize));
   } catch (err) {
-    console.error(err);
+    console.error("[workout-plans/get]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
 router5.post("/", async (req, res) => {
   try {
     const gymId = req.gymId;
-    const { name, description, level, durationWeeks, exercises } = req.body;
-    if (!name || !level || !durationWeeks) {
-      res.status(400).json({ error: "name, level, durationWeeks required" });
+    const { name, description, difficulty, durationWeeks, exercises } = req.body;
+    if (!name) {
+      res.status(400).json({ error: "name is required" });
       return;
     }
     const [plan] = await db5.insert(workoutPlansTable).values({
       gymId,
       name,
       description: description ?? null,
-      level,
-      durationWeeks,
+      difficulty: difficulty ?? "beginner",
+      durationWeeks: durationWeeks ?? 4,
       exercises: exercises ?? []
     }).returning();
-    res.status(201).json({
-      id: plan.id,
-      name: plan.name,
-      description: plan.description,
-      level: plan.level,
-      durationWeeks: plan.durationWeeks,
-      exercises: plan.exercises,
-      createdAt: plan.createdAt
-    });
+    res.status(201).json(serialize(plan));
   } catch (err) {
-    console.error(err);
+    console.error("[workout-plans/post]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -651,17 +646,9 @@ router5.get("/:id", async (req, res) => {
       res.status(404).json({ error: "Workout plan not found" });
       return;
     }
-    res.json({
-      id: plan.id,
-      name: plan.name,
-      description: plan.description,
-      level: plan.level,
-      durationWeeks: plan.durationWeeks,
-      exercises: plan.exercises,
-      createdAt: plan.createdAt
-    });
+    res.json(serialize(plan));
   } catch (err) {
-    console.error(err);
+    console.error("[workout-plans/get-id]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -676,25 +663,17 @@ router5.patch("/:id", async (req, res) => {
       res.status(404).json({ error: "Workout plan not found" });
       return;
     }
-    const { name, description, level, durationWeeks, exercises } = req.body;
+    const { name, description, difficulty, durationWeeks, exercises } = req.body;
     const updates = {};
     if (name !== void 0) updates.name = name;
     if (description !== void 0) updates.description = description;
-    if (level !== void 0) updates.level = level;
+    if (difficulty !== void 0) updates.difficulty = difficulty;
     if (durationWeeks !== void 0) updates.durationWeeks = durationWeeks;
     if (exercises !== void 0) updates.exercises = exercises;
     const [updated] = await db5.update(workoutPlansTable).set(updates).where(and5(eq5(workoutPlansTable.id, id), eq5(workoutPlansTable.gymId, gymId))).returning();
-    res.json({
-      id: updated.id,
-      name: updated.name,
-      description: updated.description,
-      level: updated.level,
-      durationWeeks: updated.durationWeeks,
-      exercises: updated.exercises,
-      createdAt: updated.createdAt
-    });
+    res.json(serialize(updated));
   } catch (err) {
-    console.error(err);
+    console.error("[workout-plans/patch]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -712,7 +691,7 @@ router5.delete("/:id", async (req, res) => {
     await db5.delete(workoutPlansTable).where(and5(eq5(workoutPlansTable.id, id), eq5(workoutPlansTable.gymId, gymId)));
     res.status(204).send();
   } catch (err) {
-    console.error(err);
+    console.error("[workout-plans/delete]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -821,30 +800,39 @@ import { db as db7, membersTable as membersTable3, attendanceTable as attendance
 import { eq as eq7, desc } from "drizzle-orm";
 var router7 = Router7();
 router7.use(requireAuth);
+function toMs(d) {
+  if (!d) return 0;
+  return d instanceof Date ? d.getTime() : new Date(d).getTime();
+}
 router7.get("/stats", async (req, res) => {
   try {
     const gymId = req.gymId;
-    const [members, payments, workoutPlans, gym] = await Promise.all([
+    const [members, payments, workoutPlans, gym, allAttendance] = await Promise.all([
       db7.query.membersTable.findMany({ where: eq7(membersTable3.gymId, gymId) }),
       db7.query.paymentsTable.findMany({ where: eq7(paymentsTable2.gymId, gymId) }),
       db7.query.workoutPlansTable.findMany({ where: eq7(workoutPlansTable2.gymId, gymId) }),
-      db7.query.gymsTable.findFirst({ where: eq7(gymsTable3.id, gymId) })
+      db7.query.gymsTable.findFirst({ where: eq7(gymsTable3.id, gymId) }),
+      db7.query.attendanceTable.findMany({ where: eq7(attendanceTable2.gymId, gymId) })
     ]);
     const now = /* @__PURE__ */ new Date();
-    const startOfDay = new Date(now);
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date(now);
-    endOfDay.setHours(23, 59, 59, 999);
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const allAttendance = await db7.query.attendanceTable.findMany({ where: eq7(attendanceTable2.gymId, gymId) });
-    const todayCount = allAttendance.filter((a) => a.checkInAt >= startOfDay && a.checkInAt <= endOfDay).length;
+    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const endOfDay = startOfDay + 864e5 - 1;
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const todayCount = allAttendance.filter((a) => {
+      const t = toMs(a.checkInAt);
+      return t >= startOfDay && t <= endOfDay;
+    }).length;
     const totalMembers = members.length;
     const activeMembers = members.filter((m) => m.status === "active").length;
     const expiredMembers = members.filter((m) => m.status === "expired").length;
-    const newMembersThisMonth = members.filter((m) => m.joinedAt >= startOfMonth).length;
-    const thisMonthPayments = payments.filter((p) => p.createdAt >= startOfMonth && p.status === "paid");
-    const monthlyRevenue = thisMonthPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const newMembersThisMonth = members.filter((m) => toMs(m.joinedAt) >= startOfMonth).length;
+    const paidThisMonth = payments.filter((p) => {
+      const t = toMs(p.createdAt);
+      return p.status === "paid" && t >= startOfMonth;
+    });
+    const monthlyRevenue = paidThisMonth.reduce((sum, p) => sum + Number(p.amount), 0);
     const pendingPayments = payments.filter((p) => p.status !== "paid").reduce((sum, p) => sum + Number(p.amount), 0);
+    const attendanceRate = totalMembers > 0 ? Math.round(todayCount / totalMembers * 100) : 0;
     res.json({
       totalMembers,
       activeMembers,
@@ -854,10 +842,11 @@ router7.get("/stats", async (req, res) => {
       pendingPayments,
       totalWorkoutPlans: workoutPlans.length,
       newMembersThisMonth,
-      memberJoinCode: gym?.memberJoinCode ?? null
+      memberJoinCode: gym?.memberJoinCode ?? null,
+      attendanceRate
     });
   } catch (err) {
-    console.error(err);
+    console.error("[dashboard/stats]", err?.message);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -882,7 +871,7 @@ router7.get("/expiring-memberships", async (req, res) => {
       status: m.status
     })));
   } catch (err) {
-    console.error(err);
+    console.error("[dashboard/expiring]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -896,7 +885,7 @@ router7.get("/recent-checkins", async (req, res) => {
     });
     res.json(records);
   } catch (err) {
-    console.error(err);
+    console.error("[dashboard/recent-checkins]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -909,14 +898,17 @@ router7.get("/revenue-chart", async (req, res) => {
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const month = d.toLocaleString("default", { month: "short", year: "2-digit" });
-      const start = new Date(d.getFullYear(), d.getMonth(), 1);
-      const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
-      const revenue = payments.filter((p) => p.createdAt >= start && p.createdAt <= end && p.status === "paid").reduce((sum, p) => sum + Number(p.amount), 0);
+      const start = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+      const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999).getTime();
+      const revenue = payments.filter((p) => {
+        const t = toMs(p.createdAt);
+        return p.status === "paid" && t >= start && t <= end;
+      }).reduce((sum, p) => sum + Number(p.amount), 0);
       result.push({ month, revenue });
     }
     res.json(result);
   } catch (err) {
-    console.error(err);
+    console.error("[dashboard/revenue-chart]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -929,17 +921,18 @@ router7.get("/attendance-chart", async (req, res) => {
     for (let i = 6; i >= 0; i--) {
       const d = new Date(now);
       d.setDate(d.getDate() - i);
-      const start = new Date(d);
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(d);
-      end.setHours(23, 59, 59, 999);
+      const start = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      const end = start + 864e5 - 1;
       const date = d.toISOString().split("T")[0];
-      const count = records.filter((r) => r.checkInAt >= start && r.checkInAt <= end).length;
+      const count = records.filter((r) => {
+        const t = toMs(r.checkInAt);
+        return t >= start && t <= end;
+      }).length;
       result.push({ date, count });
     }
     res.json(result);
   } catch (err) {
-    console.error(err);
+    console.error("[dashboard/attendance-chart]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });

@@ -6,39 +6,65 @@ import { requireAuth } from "../middlewares/auth.js";
 const router = Router();
 router.use(requireAuth);
 
+function toMs(d: Date | string | null | undefined): number {
+  if (!d) return 0;
+  return d instanceof Date ? d.getTime() : new Date(d).getTime();
+}
+
 router.get("/stats", async (req, res) => {
   try {
     const gymId = req.gymId!;
-    const [members, payments, workoutPlans, gym] = await Promise.all([
+
+    const [members, payments, workoutPlans, gym, allAttendance] = await Promise.all([
       db.query.membersTable.findMany({ where: eq(membersTable.gymId, gymId) }),
       db.query.paymentsTable.findMany({ where: eq(paymentsTable.gymId, gymId) }),
       db.query.workoutPlansTable.findMany({ where: eq(workoutPlansTable.gymId, gymId) }),
       db.query.gymsTable.findFirst({ where: eq(gymsTable.id, gymId) }),
+      db.query.attendanceTable.findMany({ where: eq(attendanceTable.gymId, gymId) }),
     ]);
-    const now = new Date();
-    const startOfDay = new Date(now); startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date(now); endOfDay.setHours(23, 59, 59, 999);
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
-    const allAttendance = await db.query.attendanceTable.findMany({ where: eq(attendanceTable.gymId, gymId) });
-    const todayCount = allAttendance.filter(a => a.checkInAt >= startOfDay && a.checkInAt <= endOfDay).length;
+    const now = new Date();
+    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const endOfDay = startOfDay + 86400000 - 1;
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+
+    const todayCount = allAttendance.filter(a => {
+      const t = toMs(a.checkInAt);
+      return t >= startOfDay && t <= endOfDay;
+    }).length;
 
     const totalMembers = members.length;
     const activeMembers = members.filter(m => m.status === "active").length;
     const expiredMembers = members.filter(m => m.status === "expired").length;
-    const newMembersThisMonth = members.filter(m => m.joinedAt >= startOfMonth).length;
+    const newMembersThisMonth = members.filter(m => toMs(m.joinedAt) >= startOfMonth).length;
 
-    const thisMonthPayments = payments.filter(p => p.createdAt >= startOfMonth && p.status === "paid");
-    const monthlyRevenue = thisMonthPayments.reduce((sum, p) => sum + Number(p.amount), 0);
-    const pendingPayments = payments.filter(p => p.status !== "paid").reduce((sum, p) => sum + Number(p.amount), 0);
+    const paidThisMonth = payments.filter(p => {
+      const t = toMs(p.createdAt);
+      return p.status === "paid" && t >= startOfMonth;
+    });
+    const monthlyRevenue = paidThisMonth.reduce((sum, p) => sum + Number(p.amount), 0);
+    const pendingPayments = payments
+      .filter(p => p.status !== "paid")
+      .reduce((sum, p) => sum + Number(p.amount), 0);
+
+    const attendanceRate = totalMembers > 0
+      ? Math.round((todayCount / totalMembers) * 100)
+      : 0;
 
     res.json({
-      totalMembers, activeMembers, expiredMembers, todayAttendance: todayCount,
-      monthlyRevenue, pendingPayments, totalWorkoutPlans: workoutPlans.length,
-      newMembersThisMonth, memberJoinCode: gym?.memberJoinCode ?? null,
+      totalMembers,
+      activeMembers,
+      expiredMembers,
+      todayAttendance: todayCount,
+      monthlyRevenue,
+      pendingPayments,
+      totalWorkoutPlans: workoutPlans.length,
+      newMembersThisMonth,
+      memberJoinCode: gym?.memberJoinCode ?? null,
+      attendanceRate,
     });
-  } catch (err) {
-    console.error(err);
+  } catch (err: any) {
+    console.error("[dashboard/stats]", err?.message);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -61,7 +87,7 @@ router.get("/expiring-memberships", async (req, res) => {
       status: m.status,
     })));
   } catch (err) {
-    console.error(err);
+    console.error("[dashboard/expiring]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -76,7 +102,7 @@ router.get("/recent-checkins", async (req, res) => {
     });
     res.json(records);
   } catch (err) {
-    console.error(err);
+    console.error("[dashboard/recent-checkins]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -90,16 +116,19 @@ router.get("/revenue-chart", async (req, res) => {
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const month = d.toLocaleString("default", { month: "short", year: "2-digit" });
-      const start = new Date(d.getFullYear(), d.getMonth(), 1);
-      const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
+      const start = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+      const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999).getTime();
       const revenue = payments
-        .filter(p => p.createdAt >= start && p.createdAt <= end && p.status === "paid")
+        .filter(p => {
+          const t = toMs(p.createdAt);
+          return p.status === "paid" && t >= start && t <= end;
+        })
         .reduce((sum, p) => sum + Number(p.amount), 0);
       result.push({ month, revenue });
     }
     res.json(result);
   } catch (err) {
-    console.error(err);
+    console.error("[dashboard/revenue-chart]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -112,15 +141,18 @@ router.get("/attendance-chart", async (req, res) => {
     const result = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date(now); d.setDate(d.getDate() - i);
-      const start = new Date(d); start.setHours(0, 0, 0, 0);
-      const end = new Date(d); end.setHours(23, 59, 59, 999);
+      const start = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      const end = start + 86400000 - 1;
       const date = d.toISOString().split("T")[0];
-      const count = records.filter(r => r.checkInAt >= start && r.checkInAt <= end).length;
+      const count = records.filter(r => {
+        const t = toMs(r.checkInAt);
+        return t >= start && t <= end;
+      }).length;
       result.push({ date, count });
     }
     res.json(result);
   } catch (err) {
-    console.error(err);
+    console.error("[dashboard/attendance-chart]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
