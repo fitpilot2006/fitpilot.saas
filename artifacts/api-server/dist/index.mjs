@@ -244,6 +244,10 @@ function requirePlatformAdmin(req, res, next) {
 // src/routes/members.ts
 var router2 = Router2();
 router2.use(requireAuth);
+function genMemberCode() {
+  const digits = Math.floor(1e4 + Math.random() * 9e4);
+  return `MEM-${digits}`;
+}
 function serializeMember(m) {
   return {
     id: m.id,
@@ -258,6 +262,7 @@ function serializeMember(m) {
     notes: m.notes,
     photoUrl: m.photoUrl,
     qrToken: m.qrToken,
+    memberCode: m.memberCode,
     emergencyContact: m.emergencyContact,
     address: m.address,
     dateOfBirth: m.dateOfBirth
@@ -275,7 +280,7 @@ router2.get("/", async (req, res) => {
     if (search) {
       const s = search.toLowerCase();
       members = members.filter(
-        (m) => m.name.toLowerCase().includes(s) || m.email.toLowerCase().includes(s) || m.phone.includes(s)
+        (m) => m.name.toLowerCase().includes(s) || m.email.toLowerCase().includes(s) || m.phone.includes(s) || (m.memberCode ?? "").toLowerCase().includes(s)
       );
     }
     res.json(members.map(serializeMember));
@@ -293,6 +298,7 @@ router2.post("/", async (req, res) => {
       return;
     }
     const qrToken = `GF-${gymId}-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+    const memberCode = genMemberCode();
     const [member] = await db2.insert(membersTable).values({
       gymId,
       name,
@@ -304,7 +310,8 @@ router2.post("/", async (req, res) => {
       notes: notes ?? null,
       emergencyContact: emergencyContact ?? null,
       address: address ?? null,
-      qrToken
+      qrToken,
+      memberCode
     }).returning();
     res.status(201).json(serializeMember(member));
   } catch (err) {

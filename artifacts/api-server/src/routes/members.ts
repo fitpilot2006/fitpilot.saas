@@ -6,12 +6,18 @@ import { requireAuth } from "../middlewares/auth.js";
 const router = Router();
 router.use(requireAuth);
 
+function genMemberCode(): string {
+  const digits = Math.floor(10000 + Math.random() * 90000);
+  return `MEM-${digits}`;
+}
+
 function serializeMember(m: typeof membersTable.$inferSelect) {
   return {
     id: m.id, name: m.name, email: m.email, phone: m.phone,
     membershipType: m.membershipType, membershipExpiry: m.membershipExpiry,
     status: m.status, joinedAt: m.joinedAt, workoutPlanId: m.workoutPlanId,
     notes: m.notes, photoUrl: m.photoUrl, qrToken: m.qrToken,
+    memberCode: m.memberCode,
     emergencyContact: m.emergencyContact, address: m.address, dateOfBirth: m.dateOfBirth,
   };
 }
@@ -30,7 +36,8 @@ router.get("/", async (req, res) => {
     if (search) {
       const s = search.toLowerCase();
       members = members.filter(m =>
-        m.name.toLowerCase().includes(s) || m.email.toLowerCase().includes(s) || m.phone.includes(s)
+        m.name.toLowerCase().includes(s) || m.email.toLowerCase().includes(s) ||
+        m.phone.includes(s) || (m.memberCode ?? "").toLowerCase().includes(s)
       );
     }
 
@@ -51,13 +58,14 @@ router.post("/", async (req, res) => {
       return;
     }
 
-    // Auto-generate QR token
     const qrToken = `GF-${gymId}-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+    const memberCode = genMemberCode();
 
     const [member] = await db.insert(membersTable).values({
       gymId, name, email, phone, membershipType, membershipExpiry,
       workoutPlanId: workoutPlanId ?? null, notes: notes ?? null,
-      emergencyContact: emergencyContact ?? null, address: address ?? null, qrToken,
+      emergencyContact: emergencyContact ?? null, address: address ?? null,
+      qrToken, memberCode,
     }).returning();
 
     res.status(201).json(serializeMember(member));

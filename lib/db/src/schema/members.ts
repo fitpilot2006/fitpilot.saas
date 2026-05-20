@@ -9,6 +9,7 @@ export const membersTable = pgTable("members", {
   membershipType: text("membership_type").notNull().default("basic"),
   membershipExpiry: text("membership_expiry").notNull(),
   status: text("status").notNull().default("active"),
+  memberCode: text("member_code"),
   workoutPlanId: integer("workout_plan_id"),
   notes: text("notes"),
   photoUrl: text("photo_url"),

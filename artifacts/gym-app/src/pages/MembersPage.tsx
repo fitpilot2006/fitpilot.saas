@@ -15,6 +15,7 @@ interface Member {
   membershipType: string; membershipExpiry: string; status: string;
   joinedAt: string; workoutPlanId: number | null; notes: string | null;
   photoUrl: string | null; qrToken: string | null; emergencyContact: string | null;
+  memberCode: string | null;
 }
 
 const MEMBERSHIP_TYPES = ["basic", "standard", "premium", "vip"];
@@ -202,7 +203,8 @@ export default function MembersPage() {
           <h1 className="text-2xl font-bold text-white">Members</h1>
           <p className="text-slate-400 text-sm mt-0.5">{members.length} total · {counts.active} active</p>
         </div>
-        <button onClick={openAdd} className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-orange-500/20">
+        <button onClick={openAdd} className="flex items-center gap-2 active:scale-95 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-all shadow-lg"
+          style={{ background: "var(--gym-primary, #dc2626)", boxShadow: "0 4px 16px color-mix(in srgb, var(--gym-primary, #dc2626) 30%, transparent)" }}>
           <Plus className="w-4 h-4" /> Add Member
         </button>
       </div>
@@ -210,9 +212,10 @@ export default function MembersPage() {
       <div className="flex gap-1 bg-slate-800/60 border border-white/5 rounded-xl p-1 w-fit">
         {tabs.map(({ key, label }) => (
           <button key={key} onClick={() => setTab(key)}
-            className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${tab === key ? "bg-orange-500 text-white shadow" : "text-slate-400 hover:text-white"}`}>
+            className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${tab === key ? "text-white shadow" : "text-slate-400 hover:text-white"}`}
+            style={tab === key ? { background: "var(--gym-primary, #dc2626)" } : {}}>
             {label}
-            <span className={`ml-1.5 text-xs ${tab === key ? "text-orange-100" : "text-slate-600"}`}>{counts[key]}</span>
+            <span className={`ml-1.5 text-xs ${tab === key ? "text-white/70" : "text-slate-600"}`}>{counts[key]}</span>
           </button>
         ))}
       </div>
@@ -238,6 +241,7 @@ export default function MembersPage() {
               <thead>
                 <tr className="border-b border-white/5 text-slate-500 text-xs uppercase tracking-wider">
                   <th className="px-5 py-3 font-medium text-left">Member</th>
+                  <th className="px-4 py-3 font-medium text-left hidden lg:table-cell">Code</th>
                   <th className="px-4 py-3 font-medium text-left hidden md:table-cell">Contact</th>
                   <th className="px-4 py-3 font-medium text-left hidden sm:table-cell">Plan</th>
                   <th className="px-4 py-3 font-medium text-left">Expiry</th>
@@ -258,6 +262,15 @@ export default function MembersPage() {
                             <p className="text-xs text-slate-500 hidden sm:block">{m.email}</p>
                           </div>
                         </div>
+                      </td>
+                      <td className="px-4 py-4 hidden lg:table-cell">
+                        {m.memberCode ? (
+                          <span className="font-mono text-xs font-semibold text-white/70 bg-white/5 border border-white/10 px-2 py-1 rounded-lg">
+                            {m.memberCode}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-600">—</span>
+                        )}
                       </td>
                       <td className="px-4 py-4 hidden md:table-cell">
                         <div className="flex items-center gap-1.5 text-slate-400">
@@ -382,6 +395,15 @@ export default function MembersPage() {
                   </div>
                 </div>
 
+                {modal === "edit" && editing?.memberCode && (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Member Code</label>
+                    <div className="flex items-center gap-2 bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5">
+                      <span className="font-mono text-sm font-bold text-white/80 tracking-widest flex-1">{editing.memberCode}</span>
+                      <span className="text-xs text-slate-500 bg-white/5 px-2 py-0.5 rounded">Read-only</span>
+                    </div>
+                  </div>
+                )}
                 {modal === "edit" && (
                   <div>
                     <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Status</label>
@@ -409,7 +431,9 @@ export default function MembersPage() {
 
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={closeModal} className="flex-1 bg-white/5 hover:bg-white/10 text-white rounded-xl py-2.5 text-sm font-medium transition-all">Cancel</button>
-                <button type="submit" disabled={isPending} className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white rounded-xl py-2.5 text-sm font-semibold transition-all shadow-lg shadow-orange-500/20">
+                <button type="submit" disabled={isPending}
+                  className="flex-1 disabled:opacity-50 text-white rounded-xl py-2.5 text-sm font-semibold transition-all active:scale-[0.98]"
+                  style={{ background: "var(--gym-primary, #dc2626)", boxShadow: "0 4px 16px color-mix(in srgb, var(--gym-primary, #dc2626) 25%, transparent)" }}>
                   {isPending ? "Saving..." : modal === "edit" ? "Save Changes" : "Add Member"}
                 </button>
               </div>

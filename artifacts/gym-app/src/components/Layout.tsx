@@ -52,9 +52,17 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const gymName = branding?.gymName ?? "GymFlow HQ";
 
   useEffect(() => {
-    document.documentElement.style.setProperty("--gym-primary", primary);
-    document.documentElement.style.setProperty("--gym-sidebar", sidebarBg);
-  }, [primary, sidebarBg]);
+    const root = document.documentElement;
+    root.style.setProperty("--gym-primary", primary);
+    root.style.setProperty("--gym-sidebar", sidebarBg);
+    root.style.setProperty("--gym-main-bg", mainBg);
+    // Derived vars (used by buttons, cards, inputs)
+    root.style.setProperty("--gym-primary-20", `${primary}33`);
+    root.style.setProperty("--gym-primary-10", `${primary}1a`);
+    root.style.setProperty("--gym-card-bg", "rgba(255,255,255,0.04)");
+    root.style.setProperty("--gym-border", "rgba(255,255,255,0.07)");
+    root.style.setProperty("--gym-input-bg", "rgba(255,255,255,0.05)");
+  }, [primary, sidebarBg, mainBg]);
 
   function handleLogout() {
     clearAuth();
