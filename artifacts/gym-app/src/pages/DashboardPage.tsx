@@ -294,8 +294,8 @@ export default function DashboardPage() {
               <h2 className="text-sm font-semibold text-white">Attendance — Last 7 Days</h2>
               <p className="text-xs text-slate-500 mt-0.5">Daily check-in count</p>
             </div>
-            <div className="p-2 bg-orange-500/10 rounded-xl">
-              <Activity className="w-4 h-4 text-orange-400" />
+            <div className="p-2 rounded-xl" style={{ background: "var(--gym-primary-10)" }}>
+              <Activity className="w-4 h-4" style={{ color: "var(--gym-primary)" }} />
             </div>
           </div>
           {chartAttendance.length > 0 ? (

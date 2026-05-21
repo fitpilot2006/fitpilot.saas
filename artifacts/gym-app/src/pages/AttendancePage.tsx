@@ -132,7 +132,7 @@ export default function AttendancePage() {
         <div>
           <h1 className="text-2xl font-bold text-white">Attendance</h1>
           <p className="text-slate-400 text-sm mt-0.5">
-            <span className="text-orange-400 font-semibold">{todayRecords.length}</span> check-ins today
+            <span className="font-semibold" style={{ color: "var(--gym-primary)" }}>{todayRecords.length}</span> check-ins today
           </p>
         </div>
         <button onClick={() => setShowModal(true)}
@@ -145,8 +145,9 @@ export default function AttendancePage() {
       {/* Today's Stats */}
       <div className="grid grid-cols-3 gap-3">
         <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-4 text-center">
-          <div className="w-8 h-8 bg-orange-500/15 rounded-full flex items-center justify-center mx-auto mb-2">
-            <UserCheck className="w-4 h-4 text-orange-400" />
+          <div className="w-8 h-8 rounded-full flex items-center justify-center mx-auto mb-2"
+            style={{ background: "var(--gym-primary-10)" }}>
+            <UserCheck className="w-4 h-4" style={{ color: "var(--gym-primary)" }} />
           </div>
           <p className="text-xl font-bold text-white tabular-nums">{todayRecords.length}</p>
           <p className="text-xs text-slate-500 mt-0.5">Today</p>
@@ -187,7 +188,7 @@ export default function AttendancePage() {
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by member name..."
-          className="w-full bg-slate-800/60 border border-white/5 rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-orange-500/50" />
+          className="w-full bg-slate-800/60 border border-white/5 rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-white/20" />
       </div>
 
       {/* Records Table */}
@@ -219,8 +220,9 @@ export default function AttendancePage() {
                   <tr key={r.id} className="border-b border-white/5 last:border-0 hover:bg-white/3 transition-colors">
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 rounded-full bg-orange-500/15 flex items-center justify-center flex-shrink-0">
-                          <UserCheck className="w-3.5 h-3.5 text-orange-400" />
+                        <div className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0"
+                          style={{ background: "var(--gym-primary-10)" }}>
+                          <UserCheck className="w-3.5 h-3.5" style={{ color: "var(--gym-primary)" }} />
                         </div>
                         <span className="font-medium text-white">{r.memberName}</span>
                       </div>
@@ -274,7 +276,7 @@ export default function AttendancePage() {
                   <div>
                     <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Select Member</label>
                     <select value={memberId} onChange={e => setMemberId(e.target.value)} required
-                      className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500/50">
+                      className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-white/20">
                       <option value="">Choose an active member...</option>
                       {activeMembers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </select>
@@ -284,9 +286,10 @@ export default function AttendancePage() {
                 <div>
                   {!scanning && !scannedMember && (
                     <button onClick={startCamera}
-                      className="w-full flex flex-col items-center justify-center gap-3 bg-slate-800 hover:bg-slate-700 border border-dashed border-white/15 hover:border-orange-500/40 rounded-xl py-8 transition-all group">
-                      <div className="w-14 h-14 bg-orange-500/10 group-hover:bg-orange-500/20 rounded-full flex items-center justify-center transition-colors">
-                        <Camera className="w-7 h-7 text-orange-400" />
+                      className="w-full flex flex-col items-center justify-center gap-3 bg-slate-800 hover:bg-slate-700 border border-dashed border-white/15 hover:border-white/30 rounded-xl py-8 transition-all group">
+                      <div className="w-14 h-14 rounded-full flex items-center justify-center transition-colors"
+                        style={{ background: "var(--gym-primary-10)" }}>
+                        <Camera className="w-7 h-7" style={{ color: "var(--gym-primary)" }} />
                       </div>
                       <div className="text-center">
                         <p className="text-sm font-medium text-white">Open Camera</p>
@@ -300,7 +303,7 @@ export default function AttendancePage() {
                       <video ref={videoRef} className="w-full h-48 object-cover" playsInline muted />
                       <canvas ref={canvasRef} className="hidden" />
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                        <div className="w-40 h-40 border-2 border-orange-400 rounded-xl opacity-70" />
+                        <div className="w-40 h-40 border-2 rounded-xl opacity-70" style={{ borderColor: "var(--gym-primary)" }} />
                       </div>
                       <button onClick={stopCamera} className="absolute top-2 right-2 bg-black/60 text-white p-1.5 rounded-lg">
                         <CameraOff className="w-4 h-4" />
@@ -330,7 +333,7 @@ export default function AttendancePage() {
                 <div>
                   <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Notes (optional)</label>
                   <input type="text" value={notes} onChange={e => setNotes(e.target.value)} placeholder="Any notes..."
-                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50" />
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-white/20" />
                 </div>
               )}
 

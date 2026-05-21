@@ -235,8 +235,8 @@ export default function MemberPortalPage() {
             {myPlan && (
               <div className="bg-slate-800/50 border border-white/5 rounded-2xl p-4">
                 <div className="flex items-center gap-2 mb-3">
-                  <div className="w-7 h-7 bg-orange-500/15 rounded-lg flex items-center justify-center">
-                    <Dumbbell className="w-3.5 h-3.5 text-orange-400" />
+                  <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${primary}20` }}>
+                    <Dumbbell className="w-3.5 h-3.5" style={{ color: primary }} />
                   </div>
                   <h3 className="text-sm font-semibold text-white">Active Workout Plan</h3>
                 </div>
@@ -246,7 +246,7 @@ export default function MemberPortalPage() {
                     {myPlan.description && <p className="text-xs text-slate-400 mt-0.5">{myPlan.description}</p>}
                   </div>
                   <div className="text-right flex-shrink-0 ml-4">
-                    <span className="text-xs bg-orange-500/15 text-orange-400 px-2.5 py-1 rounded-lg capitalize block">{myPlan.level}</span>
+                    <span className="text-xs px-2.5 py-1 rounded-lg capitalize block" style={{ background: `${primary}20`, color: primary }}>{myPlan.level}</span>
                     <p className="text-xs text-slate-500 mt-1">{myPlan.durationWeeks}w</p>
                   </div>
                 </div>

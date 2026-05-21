@@ -72,14 +72,14 @@ function ImageUploader({
         onDragLeave={() => setDragOver(false)}
         onDrop={e => { e.preventDefault(); setDragOver(false); handleFile(e.dataTransfer.files); }}
         className={`relative border-2 border-dashed rounded-2xl p-5 text-center transition-all cursor-pointer ${
-          dragOver ? "border-orange-500/60 bg-orange-500/5" : "border-white/10 bg-slate-900/60 hover:border-white/20"
+          dragOver ? "border-white/40 bg-white/5" : "border-white/10 bg-slate-900/60 hover:border-white/20"
         }`}
         onClick={() => inputRef.current?.click()}
       >
         <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={e => handleFile(e.target.files)} />
         {uploading ? (
           <div className="flex flex-col items-center gap-2 py-2">
-            <div className="animate-spin rounded-full h-6 w-6 border-2 border-orange-500 border-t-transparent" />
+            <div className="animate-spin rounded-full h-6 w-6 border-2 border-t-transparent" style={{ borderColor: "var(--gym-primary)", borderTopColor: "transparent" }} />
             <p className="text-xs text-slate-400">Uploading...</p>
           </div>
         ) : value ? (
@@ -156,7 +156,7 @@ export default function BrandingPage() {
 
   if (isLoading) return (
     <div className="flex items-center justify-center h-48">
-      <div className="animate-spin rounded-full h-8 w-8 border-2 border-orange-500 border-t-transparent" />
+      <div className="animate-spin rounded-full h-8 w-8 border-2 border-t-transparent" style={{ borderColor: "var(--gym-primary)", borderTopColor: "transparent" }} />
     </div>
   );
 
@@ -236,12 +236,12 @@ export default function BrandingPage() {
               <div className="sm:col-span-2">
                 <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Gym Name *</label>
                 <input type="text" value={form.gymName ?? ""} onChange={setInput("gymName")} placeholder="My Awesome Gym"
-                  className="w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50" />
+                  className="w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-white/20" />
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Tagline</label>
                 <input type="text" value={form.tagline ?? ""} onChange={setInput("tagline")} placeholder="Train harder, achieve more"
-                  className="w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50" />
+                  className="w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-white/20" />
               </div>
             </div>
           </div>
@@ -258,10 +258,12 @@ export default function BrandingPage() {
               {THEME_PRESETS.map(preset => (
                 <button key={preset.name} type="button" onClick={() => applyTheme(preset)}
                   className={`relative flex flex-col gap-2 p-4 rounded-2xl border transition-all text-left hover:scale-105 ${
-                    form.themeName === preset.name ? "border-orange-500 bg-orange-500/10" : "border-white/8 bg-slate-900 hover:border-white/20"
-                  }`}>
+                    form.themeName === preset.name ? "border-white/40 bg-white/8" : "border-white/8 bg-slate-900 hover:border-white/20"
+                  }`}
+                  style={form.themeName === preset.name ? { borderColor: preset.primary + "80", background: preset.primary + "12" } : {}}>
                   {form.themeName === preset.name && (
-                    <div className="absolute top-2 right-2 w-5 h-5 bg-orange-500 rounded-full flex items-center justify-center">
+                    <div className="absolute top-2 right-2 w-5 h-5 rounded-full flex items-center justify-center"
+                      style={{ background: preset.primary ?? "var(--gym-primary)" }}>
                       <CheckCheck className="w-3 h-3 text-white" />
                     </div>
                   )}
@@ -311,7 +313,7 @@ export default function BrandingPage() {
                     </label>
                     <input type="text" value={(form as any)[k] ?? ""} onChange={e => setForm(f => ({ ...f, [k]: e.target.value }))}
                       placeholder="#000000"
-                      className="flex-1 bg-slate-900 border border-white/8 rounded-xl px-3 py-2 text-white text-sm font-mono focus:outline-none focus:border-orange-500/50" />
+                      className="flex-1 bg-slate-900 border border-white/8 rounded-xl px-3 py-2 text-white text-sm font-mono focus:outline-none focus:border-white/20" />
                   </div>
                 </div>
               ))}
@@ -327,7 +329,7 @@ export default function BrandingPage() {
               <div>
                 <label className="block text-xs font-medium text-slate-400 mb-2 uppercase tracking-wider">Heading Font</label>
                 <select value={form.headingFont ?? "Inter"} onChange={setInput("headingFont")}
-                  className="w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500/50">
+                  className="w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-white/20">
                   {FONTS.map(f => <option key={f} value={f}>{f}</option>)}
                 </select>
                 <p className="mt-2 text-lg font-bold text-white" style={{ fontFamily: form.headingFont ?? "Inter" }}>
@@ -337,7 +339,7 @@ export default function BrandingPage() {
               <div>
                 <label className="block text-xs font-medium text-slate-400 mb-2 uppercase tracking-wider">Body Font</label>
                 <select value={form.bodyFont ?? "Inter"} onChange={setInput("bodyFont")}
-                  className="w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500/50">
+                  className="w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-white/20">
                   {FONTS.map(f => <option key={f} value={f}>{f}</option>)}
                 </select>
                 <p className="mt-2 text-sm text-slate-300" style={{ fontFamily: form.bodyFont ?? "Inter" }}>
@@ -392,7 +394,7 @@ export default function BrandingPage() {
                 <div key={k}>
                   <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">{label}</label>
                   <input type="text" value={(form as any)[k] ?? ""} onChange={setInput(k)} placeholder={placeholder}
-                    className="w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50" />
+                    className="w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-white/20" />
                 </div>
               ))}
             </div>

@@ -223,7 +223,7 @@ export default function MembersPage() {
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name, email, or phone..."
-          className="w-full bg-slate-800/60 border border-white/5 rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-orange-500/50 focus:bg-slate-800" />
+          className="w-full bg-slate-800/60 border border-white/5 rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-white/20 focus:bg-slate-800" />
       </div>
 
       <div className="bg-slate-800/60 border border-white/5 rounded-2xl overflow-hidden">
@@ -290,7 +290,7 @@ export default function MembersPage() {
                       <td className="px-4 py-4"><StatusBadge status={m.status} /></td>
                       <td className="px-4 py-4">
                         <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openQr(m)} title="View QR" className="p-1.5 text-slate-500 hover:text-orange-400 hover:bg-orange-500/10 rounded-lg transition-all">
+                          <button onClick={() => openQr(m)} title="View QR" className="p-1.5 text-slate-500 hover:text-white hover:bg-white/10 rounded-lg transition-all">
                             <QrCode className="w-4 h-4" />
                           </button>
                           <button onClick={() => openEdit(m)} title="Edit" className="p-1.5 text-slate-500 hover:text-white hover:bg-white/5 rounded-lg transition-all">
@@ -345,33 +345,33 @@ export default function MembersPage() {
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Full Name *</label>
                   <input type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required placeholder="John Doe"
-                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50" />
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-white/20" />
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Email *</label>
                   <input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} required placeholder="john@example.com"
-                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50" />
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-white/20" />
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Phone *</label>
                   <div className="flex gap-1">
                     <select value={form.countryCode} onChange={e => setForm(f => ({ ...f, countryCode: e.target.value }))}
-                      className="bg-slate-800 border border-white/8 rounded-xl px-2 py-2.5 text-white text-xs focus:outline-none focus:border-orange-500/50 w-20 flex-shrink-0">
+                      className="bg-slate-800 border border-white/8 rounded-xl px-2 py-2.5 text-white text-xs focus:outline-none focus:border-white/20 w-20 flex-shrink-0">
                       {COUNTRY_CODES.map((c, i) => (
                         <option key={i} value={c.code}>{c.flag} {c.code}</option>
                       ))}
                     </select>
                     <input type="tel" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} required placeholder="555 0100"
-                      className="flex-1 bg-slate-800 border border-white/8 rounded-xl px-3 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50" />
+                      className="flex-1 bg-slate-800 border border-white/8 rounded-xl px-3 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-white/20" />
                   </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Membership Plan *</label>
                   <select value={form.membershipType} onChange={e => setForm(f => ({ ...f, membershipType: e.target.value }))}
-                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500/50">
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-white/20">
                     {MEMBERSHIP_TYPES.map(t => <option key={t} value={t} className="capitalize">{t.charAt(0).toUpperCase() + t.slice(1)}</option>)}
                   </select>
                 </div>
@@ -379,7 +379,7 @@ export default function MembersPage() {
                 <div>
                   <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Expiry Date *</label>
                   <input type="date" value={form.membershipExpiry} onChange={e => setForm(f => ({ ...f, membershipExpiry: e.target.value }))} required
-                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500/50" />
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-white/20" />
                 </div>
 
                 {/* Duration Quick-Pick */}
@@ -388,7 +388,7 @@ export default function MembersPage() {
                   <div className="flex gap-2 flex-wrap">
                     {DURATION_PRESETS.map(({ label, months }) => (
                       <button key={months} type="button" onClick={() => setDuration(months)}
-                        className="px-3 py-1.5 bg-slate-800 hover:bg-orange-500 border border-white/8 hover:border-orange-500 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition-all active:scale-95">
+                        className="px-3 py-1.5 bg-slate-800 hover:bg-white/10 border border-white/8 hover:border-white/20 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition-all active:scale-95">
                         {label}
                       </button>
                     ))}
@@ -408,7 +408,7 @@ export default function MembersPage() {
                   <div>
                     <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Status</label>
                     <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
-                      className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500/50">
+                      className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-white/20">
                       <option value="active">Active</option>
                       <option value="expired">Expired</option>
                       <option value="suspended">Suspended</option>
@@ -419,13 +419,13 @@ export default function MembersPage() {
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Emergency Contact</label>
                   <input type="text" value={form.emergencyContact} onChange={e => setForm(f => ({ ...f, emergencyContact: e.target.value }))} placeholder="Name & phone"
-                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50" />
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-white/20" />
                 </div>
 
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Notes</label>
                   <textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} placeholder="Any additional notes..."
-                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50 resize-none" />
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-white/20 resize-none" />
                 </div>
               </div>
 
@@ -469,7 +469,8 @@ export default function MembersPage() {
               </p>
               <StatusBadge status={qrMember.status} />
               <button onClick={downloadQR}
-                className="flex items-center gap-2 w-full justify-center bg-orange-500/10 hover:bg-orange-500 border border-orange-500/30 hover:border-orange-500 text-orange-400 hover:text-white rounded-xl py-2.5 text-sm font-medium transition-all">
+                className="flex items-center gap-2 w-full justify-center border rounded-xl py-2.5 text-sm font-medium transition-all hover:text-white hover:opacity-90"
+                style={{ background: "var(--gym-primary-10)", borderColor: "var(--gym-primary-20)", color: "var(--gym-primary)" }}>
                 <Download className="w-4 h-4" /> Download QR Card
               </button>
             </div>

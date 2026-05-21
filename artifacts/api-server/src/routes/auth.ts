@@ -6,6 +6,37 @@ import { signGymToken } from "../lib/jwt.js";
 
 const router = Router();
 
+const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+const MAX_LOGIN_ATTEMPTS = 10;
+const RATE_WINDOW_MS = 15 * 60 * 1000;
+
+function checkRateLimit(key: string): boolean {
+  const now = Date.now();
+  const entry = loginAttempts.get(key);
+  if (!entry || now > entry.resetAt) {
+    loginAttempts.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= MAX_LOGIN_ATTEMPTS) return false;
+  entry.count++;
+  return true;
+}
+
+function sanitizeEmail(email: unknown): string | null {
+  if (typeof email !== "string") return null;
+  const trimmed = email.trim().toLowerCase();
+  if (trimmed.length < 3 || trimmed.length > 254) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return null;
+  return trimmed;
+}
+
+function sanitizeString(val: unknown, maxLen = 200): string | null {
+  if (typeof val !== "string") return null;
+  const trimmed = val.trim();
+  if (trimmed.length === 0 || trimmed.length > maxLen) return null;
+  return trimmed;
+}
+
 function generateMemberJoinCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let code = "";
@@ -15,14 +46,23 @@ function generateMemberJoinCode(): string {
 
 router.post("/login", async (req, res) => {
   try {
-    const { email, password } = req.body as { email: string; password: string };
-    if (!email || !password) {
-      res.status(400).json({ error: "Email and password required" });
+    const emailRaw = req.body?.email;
+    const passwordRaw = req.body?.password;
+
+    const email = sanitizeEmail(emailRaw);
+    if (!email || typeof passwordRaw !== "string" || passwordRaw.length === 0 || passwordRaw.length > 256) {
+      res.status(400).json({ error: "Valid email and password required" });
+      return;
+    }
+
+    const clientKey = String(req.ip ?? req.socket?.remoteAddress ?? "unknown") + ":" + email;
+    if (!checkRateLimit(clientKey)) {
+      res.status(429).json({ error: "Too many login attempts. Please wait 15 minutes and try again." });
       return;
     }
 
     const user = await db.query.gymUsersTable.findFirst({
-      where: eq(gymUsersTable.email, email.toLowerCase().trim()),
+      where: eq(gymUsersTable.email, email),
     });
 
     if (!user) {
@@ -30,7 +70,7 @@ router.post("/login", async (req, res) => {
       return;
     }
 
-    const valid = await bcrypt.compare(password, user.passwordHash);
+    const valid = await bcrypt.compare(passwordRaw, user.passwordHash);
     if (!valid) {
       res.status(401).json({ error: "Invalid credentials" });
       return;
@@ -54,19 +94,25 @@ router.post("/login", async (req, res) => {
 
     res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, gymId: user.gymId } });
   } catch (err) {
-    console.error(err);
+    console.error("Login error:", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
 
 router.post("/signup/gym", async (req, res) => {
   try {
-    const { name, email, password, gymName, accessCode } = req.body as {
-      name: string; email: string; password: string; gymName: string; accessCode: string;
-    };
+    const name = sanitizeString(req.body?.name, 100);
+    const email = sanitizeEmail(req.body?.email);
+    const passwordRaw = req.body?.password;
+    const gymName = sanitizeString(req.body?.gymName, 100);
+    const accessCode = sanitizeString(req.body?.accessCode, 20);
 
-    if (!name || !email || !password || !gymName || !accessCode) {
+    if (!name || !email || !gymName || !accessCode) {
       res.status(400).json({ error: "All fields required" });
+      return;
+    }
+    if (typeof passwordRaw !== "string" || passwordRaw.length < 6 || passwordRaw.length > 256) {
+      res.status(400).json({ error: "Password must be 6–256 characters" });
       return;
     }
 
@@ -80,7 +126,7 @@ router.post("/signup/gym", async (req, res) => {
     }
 
     const existing = await db.query.gymUsersTable.findFirst({
-      where: eq(gymUsersTable.email, email.toLowerCase().trim()),
+      where: eq(gymUsersTable.email, email),
     });
     if (existing) {
       res.status(400).json({ error: "Email already registered" });
@@ -91,27 +137,32 @@ router.post("/signup/gym", async (req, res) => {
     const memberJoinCode = generateMemberJoinCode();
 
     const [gym] = await db.insert(gymsTable).values({ name: gymName, slug, memberJoinCode }).returning();
-    const passwordHash = await bcrypt.hash(password, 10);
-    const [user] = await db.insert(gymUsersTable).values({ gymId: gym.id, email: email.toLowerCase().trim(), passwordHash, name, role: "owner" }).returning();
+    const passwordHash = await bcrypt.hash(passwordRaw, 10);
+    const [user] = await db.insert(gymUsersTable).values({ gymId: gym.id, email, passwordHash, name, role: "owner" }).returning();
 
     await db.update(accessCodesTable).set({ used: true, usedAt: new Date(), usedByGymId: gym.id }).where(eq(accessCodesTable.id, code.id));
 
     const token = signGymToken({ userId: user.id, gymId: gym.id, email: user.email, role: user.role });
     res.status(201).json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, gymId: gym.id } });
   } catch (err) {
-    console.error(err);
+    console.error("Gym signup error:", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
 
 router.post("/signup/member", async (req, res) => {
   try {
-    const { name, email, password, joinCode } = req.body as {
-      name: string; email: string; password: string; joinCode: string;
-    };
+    const name = sanitizeString(req.body?.name, 100);
+    const email = sanitizeEmail(req.body?.email);
+    const passwordRaw = req.body?.password;
+    const joinCode = sanitizeString(req.body?.joinCode, 20);
 
-    if (!name || !email || !password || !joinCode) {
+    if (!name || !email || !joinCode) {
       res.status(400).json({ error: "All fields required" });
+      return;
+    }
+    if (typeof passwordRaw !== "string" || passwordRaw.length < 6 || passwordRaw.length > 256) {
+      res.status(400).json({ error: "Password must be 6–256 characters" });
       return;
     }
 
@@ -130,27 +181,27 @@ router.post("/signup/member", async (req, res) => {
     }
 
     const existing = await db.query.gymUsersTable.findFirst({
-      where: eq(gymUsersTable.email, email.toLowerCase().trim()),
+      where: eq(gymUsersTable.email, email),
     });
     if (existing) {
       res.status(400).json({ error: "Email already registered" });
       return;
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
-    const [user] = await db.insert(gymUsersTable).values({ gymId: gym.id, email: email.toLowerCase().trim(), passwordHash, name, role: "member" }).returning();
+    const passwordHash = await bcrypt.hash(passwordRaw, 10);
+    const [user] = await db.insert(gymUsersTable).values({ gymId: gym.id, email, passwordHash, name, role: "member" }).returning();
 
     const expiry = new Date();
     expiry.setMonth(expiry.getMonth() + 1);
     const expiryStr = expiry.toISOString().split("T")[0];
 
     const { membersTable } = await import("@workspace/db");
-    await db.insert(membersTable).values({ gymId: gym.id, name, email: email.toLowerCase().trim(), phone: "", membershipType: "basic", membershipExpiry: expiryStr });
+    await db.insert(membersTable).values({ gymId: gym.id, name, email, phone: "", membershipType: "basic", membershipExpiry: expiryStr });
 
     const token = signGymToken({ userId: user.id, gymId: gym.id, email: user.email, role: user.role });
     res.status(201).json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, gymId: gym.id } });
   } catch (err) {
-    console.error(err);
+    console.error("Member signup error:", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });

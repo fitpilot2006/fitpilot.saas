@@ -98,7 +98,7 @@ export default function NotificationsPage() {
 
   if (isLoading) return (
     <div className="flex items-center justify-center h-48">
-      <div className="animate-spin rounded-full h-8 w-8 border-2 border-orange-500 border-t-transparent" />
+      <div className="animate-spin rounded-full h-8 w-8 border-2 border-t-transparent" style={{ borderColor: "var(--gym-primary)", borderTopColor: "transparent" }} />
     </div>
   );
 
@@ -286,8 +286,10 @@ export default function NotificationsPage() {
               },
             ].map(({ key, icon: Icon, label, desc, daysKey, daysLabel }) => (
               <div key={key as string} className="flex items-start gap-4 p-4 bg-slate-900 rounded-xl border border-white/5 hover:border-white/10 transition-all">
-                <div className={`p-2.5 rounded-xl flex-shrink-0 ${(form as any)[key] ? "bg-orange-500/15" : "bg-slate-800"}`}>
-                  <Icon className={`w-4 h-4 ${(form as any)[key] ? "text-orange-400" : "text-slate-500"}`} />
+                <div className="p-2.5 rounded-xl flex-shrink-0 transition-colors"
+                  style={(form as any)[key] ? { background: "var(--gym-primary-10)" } : { background: "#1e293b" }}>
+                  <Icon className="w-4 h-4 transition-colors"
+                    style={(form as any)[key] ? { color: "var(--gym-primary)" } : { color: "#64748b" }} />
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center justify-between">
@@ -297,7 +299,8 @@ export default function NotificationsPage() {
                     </div>
                     <button
                       onClick={() => setForm(f => ({ ...f, [key]: !(f as any)[key] }))}
-                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors flex-shrink-0 ${(form as any)[key] ? "bg-orange-500" : "bg-slate-700"}`}>
+                      className="relative inline-flex h-5 w-9 items-center rounded-full transition-colors flex-shrink-0"
+                      style={(form as any)[key] ? { background: "var(--gym-primary)" } : { background: "#334155" }}>
                       <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${(form as any)[key] ? "translate-x-4.5" : "translate-x-0.5"}`} />
                     </button>
                   </div>
@@ -305,7 +308,7 @@ export default function NotificationsPage() {
                     <div className="mt-3 flex items-center gap-2">
                       <input type="number" min="1" max="30" value={(form as any)[daysKey] as number}
                         onChange={e => setForm(f => ({ ...f, [daysKey as string]: Number(e.target.value) }))}
-                        className="w-16 bg-slate-800 border border-white/10 rounded-lg px-2 py-1.5 text-white text-sm text-center focus:outline-none focus:border-orange-500/50" />
+                        className="w-16 bg-slate-800 border border-white/10 rounded-lg px-2 py-1.5 text-white text-sm text-center focus:outline-none focus:border-white/20" />
                       <span className="text-xs text-slate-400">{daysLabel}</span>
                     </div>
                   )}
@@ -323,7 +326,8 @@ export default function NotificationsPage() {
             <p className="text-xs font-medium text-slate-400 mb-2">Available Variables</p>
             <div className="flex flex-wrap gap-1.5">
               {TEMPLATE_VARS.map(v => (
-                <span key={v} className="font-mono text-xs bg-orange-500/10 text-orange-400 border border-orange-500/20 px-2 py-0.5 rounded-md">{v}</span>
+                <span key={v} className="font-mono text-xs border px-2 py-0.5 rounded-md"
+                  style={{ background: "var(--gym-primary-10)", color: "var(--gym-primary)", borderColor: "var(--gym-primary-20)" }}>{v}</span>
               ))}
             </div>
           </div>
@@ -335,11 +339,11 @@ export default function NotificationsPage() {
           ].map(({ key, label, icon: Icon }) => (
             <div key={key as string} className="bg-slate-800/60 border border-white/5 rounded-2xl p-5 space-y-3">
               <div className="flex items-center gap-2">
-                <Icon className="w-4 h-4 text-orange-400" />
+                <Icon className="w-4 h-4" style={{ color: "var(--gym-primary)" }} />
                 <h3 className="text-sm font-semibold text-white">{label}</h3>
               </div>
               <textarea value={(form as any)[key] as string} onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))} rows={4}
-                className="w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50 resize-none" />
+                className="w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-white/20 resize-none" />
               <div className="bg-slate-900 rounded-xl px-3 py-2.5 text-xs text-slate-400 border border-white/5">
                 <span className="text-slate-500 font-medium">Preview: </span>
                 {((form as any)[key] as string)

@@ -138,7 +138,9 @@ export default function PaymentsPage() {
           <h1 className="text-2xl font-bold text-white">Payments</h1>
           <p className="text-slate-400 text-sm mt-0.5">{payments.length} total records</p>
         </div>
-        <button onClick={openAdd} className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-orange-500/20">
+        <button onClick={openAdd}
+          className="flex items-center gap-2 active:scale-95 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-all"
+          style={{ background: "var(--gym-primary)", boxShadow: "0 4px 16px var(--gym-primary-20)" }}>
           <Plus className="w-4 h-4" /> Add Payment
         </button>
       </div>
@@ -195,7 +197,7 @@ export default function PaymentsPage() {
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${statusFilter === value ? "text-white" : "text-slate-400 hover:text-white"}`}
               style={statusFilter === value ? { background: "var(--gym-primary)" } : {}}>
               {label}
-              <span className={`ml-1 ${statusFilter === value ? "text-orange-100" : "text-slate-600"}`}>{count}</span>
+              <span className={`ml-1 ${statusFilter === value ? "text-white/70" : "text-slate-600"}`}>{count}</span>
             </button>
           ))}
         </div>
@@ -288,7 +290,7 @@ export default function PaymentsPage() {
                 <div>
                   <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Member *</label>
                   <select value={form.memberId} onChange={e => setForm(f => ({ ...f, memberId: e.target.value }))} required
-                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500/50">
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-white/20">
                     <option value="">Select member...</option>
                     {members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                   </select>
@@ -304,7 +306,7 @@ export default function PaymentsPage() {
                 <div>
                   <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Currency</label>
                   <select value={form.currency} onChange={e => setForm(f => ({ ...f, currency: e.target.value }))}
-                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500/50">
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-white/20">
                     {CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code} ({c.symbol})</option>)}
                   </select>
                 </div>
@@ -319,7 +321,7 @@ export default function PaymentsPage() {
               <div>
                 <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Status</label>
                 <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
-                  className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500/50">
+                  className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-white/20">
                   <option value="pending">Pending</option>
                   <option value="paid">Paid</option>
                   <option value="overdue">Overdue</option>
@@ -334,7 +336,9 @@ export default function PaymentsPage() {
 
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={closeModal} className="flex-1 bg-white/5 hover:bg-white/10 text-white rounded-xl py-2.5 text-sm font-medium transition-all">Cancel</button>
-                <button type="submit" disabled={isPending} className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white rounded-xl py-2.5 text-sm font-semibold transition-all shadow-lg shadow-orange-500/20">
+                <button type="submit" disabled={isPending}
+                  className="flex-1 disabled:opacity-50 text-white rounded-xl py-2.5 text-sm font-semibold transition-all active:scale-[0.98]"
+                  style={{ background: "var(--gym-primary)" }}>
                   {isPending ? "Saving..." : modal === "edit" ? "Save Changes" : "Add Payment"}
                 </button>
               </div>

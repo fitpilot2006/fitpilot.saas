@@ -47,6 +47,33 @@ import bcrypt from "bcryptjs";
 import { db, gymUsersTable, gymsTable, accessCodesTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 var router = Router();
+var loginAttempts = /* @__PURE__ */ new Map();
+var MAX_LOGIN_ATTEMPTS = 10;
+var RATE_WINDOW_MS = 15 * 60 * 1e3;
+function checkRateLimit(key) {
+  const now = Date.now();
+  const entry = loginAttempts.get(key);
+  if (!entry || now > entry.resetAt) {
+    loginAttempts.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= MAX_LOGIN_ATTEMPTS) return false;
+  entry.count++;
+  return true;
+}
+function sanitizeEmail(email) {
+  if (typeof email !== "string") return null;
+  const trimmed = email.trim().toLowerCase();
+  if (trimmed.length < 3 || trimmed.length > 254) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return null;
+  return trimmed;
+}
+function sanitizeString(val, maxLen = 200) {
+  if (typeof val !== "string") return null;
+  const trimmed = val.trim();
+  if (trimmed.length === 0 || trimmed.length > maxLen) return null;
+  return trimmed;
+}
 function generateMemberJoinCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let code = "";
@@ -55,19 +82,26 @@ function generateMemberJoinCode() {
 }
 router.post("/login", async (req, res) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      res.status(400).json({ error: "Email and password required" });
+    const emailRaw = req.body?.email;
+    const passwordRaw = req.body?.password;
+    const email = sanitizeEmail(emailRaw);
+    if (!email || typeof passwordRaw !== "string" || passwordRaw.length === 0 || passwordRaw.length > 256) {
+      res.status(400).json({ error: "Valid email and password required" });
+      return;
+    }
+    const clientKey = String(req.ip ?? req.socket?.remoteAddress ?? "unknown") + ":" + email;
+    if (!checkRateLimit(clientKey)) {
+      res.status(429).json({ error: "Too many login attempts. Please wait 15 minutes and try again." });
       return;
     }
     const user = await db.query.gymUsersTable.findFirst({
-      where: eq(gymUsersTable.email, email.toLowerCase().trim())
+      where: eq(gymUsersTable.email, email)
     });
     if (!user) {
       res.status(401).json({ error: "Invalid credentials" });
       return;
     }
-    const valid = await bcrypt.compare(password, user.passwordHash);
+    const valid = await bcrypt.compare(passwordRaw, user.passwordHash);
     if (!valid) {
       res.status(401).json({ error: "Invalid credentials" });
       return;
@@ -87,15 +121,23 @@ router.post("/login", async (req, res) => {
     });
     res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, gymId: user.gymId } });
   } catch (err) {
-    console.error(err);
+    console.error("Login error:", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
 router.post("/signup/gym", async (req, res) => {
   try {
-    const { name, email, password, gymName, accessCode } = req.body;
-    if (!name || !email || !password || !gymName || !accessCode) {
+    const name = sanitizeString(req.body?.name, 100);
+    const email = sanitizeEmail(req.body?.email);
+    const passwordRaw = req.body?.password;
+    const gymName = sanitizeString(req.body?.gymName, 100);
+    const accessCode = sanitizeString(req.body?.accessCode, 20);
+    if (!name || !email || !gymName || !accessCode) {
       res.status(400).json({ error: "All fields required" });
+      return;
+    }
+    if (typeof passwordRaw !== "string" || passwordRaw.length < 6 || passwordRaw.length > 256) {
+      res.status(400).json({ error: "Password must be 6\u2013256 characters" });
       return;
     }
     const code = await db.query.accessCodesTable.findFirst({
@@ -106,7 +148,7 @@ router.post("/signup/gym", async (req, res) => {
       return;
     }
     const existing = await db.query.gymUsersTable.findFirst({
-      where: eq(gymUsersTable.email, email.toLowerCase().trim())
+      where: eq(gymUsersTable.email, email)
     });
     if (existing) {
       res.status(400).json({ error: "Email already registered" });
@@ -115,21 +157,28 @@ router.post("/signup/gym", async (req, res) => {
     const slug = gymName.toLowerCase().replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-") + "-" + Date.now();
     const memberJoinCode = generateMemberJoinCode();
     const [gym] = await db.insert(gymsTable).values({ name: gymName, slug, memberJoinCode }).returning();
-    const passwordHash = await bcrypt.hash(password, 10);
-    const [user] = await db.insert(gymUsersTable).values({ gymId: gym.id, email: email.toLowerCase().trim(), passwordHash, name, role: "owner" }).returning();
+    const passwordHash = await bcrypt.hash(passwordRaw, 10);
+    const [user] = await db.insert(gymUsersTable).values({ gymId: gym.id, email, passwordHash, name, role: "owner" }).returning();
     await db.update(accessCodesTable).set({ used: true, usedAt: /* @__PURE__ */ new Date(), usedByGymId: gym.id }).where(eq(accessCodesTable.id, code.id));
     const token = signGymToken({ userId: user.id, gymId: gym.id, email: user.email, role: user.role });
     res.status(201).json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, gymId: gym.id } });
   } catch (err) {
-    console.error(err);
+    console.error("Gym signup error:", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
 router.post("/signup/member", async (req, res) => {
   try {
-    const { name, email, password, joinCode } = req.body;
-    if (!name || !email || !password || !joinCode) {
+    const name = sanitizeString(req.body?.name, 100);
+    const email = sanitizeEmail(req.body?.email);
+    const passwordRaw = req.body?.password;
+    const joinCode = sanitizeString(req.body?.joinCode, 20);
+    if (!name || !email || !joinCode) {
       res.status(400).json({ error: "All fields required" });
+      return;
+    }
+    if (typeof passwordRaw !== "string" || passwordRaw.length < 6 || passwordRaw.length > 256) {
+      res.status(400).json({ error: "Password must be 6\u2013256 characters" });
       return;
     }
     const gym = await db.query.gymsTable.findFirst({
@@ -144,23 +193,23 @@ router.post("/signup/member", async (req, res) => {
       return;
     }
     const existing = await db.query.gymUsersTable.findFirst({
-      where: eq(gymUsersTable.email, email.toLowerCase().trim())
+      where: eq(gymUsersTable.email, email)
     });
     if (existing) {
       res.status(400).json({ error: "Email already registered" });
       return;
     }
-    const passwordHash = await bcrypt.hash(password, 10);
-    const [user] = await db.insert(gymUsersTable).values({ gymId: gym.id, email: email.toLowerCase().trim(), passwordHash, name, role: "member" }).returning();
+    const passwordHash = await bcrypt.hash(passwordRaw, 10);
+    const [user] = await db.insert(gymUsersTable).values({ gymId: gym.id, email, passwordHash, name, role: "member" }).returning();
     const expiry = /* @__PURE__ */ new Date();
     expiry.setMonth(expiry.getMonth() + 1);
     const expiryStr = expiry.toISOString().split("T")[0];
     const { membersTable: membersTable5 } = await import("@workspace/db");
-    await db.insert(membersTable5).values({ gymId: gym.id, name, email: email.toLowerCase().trim(), phone: "", membershipType: "basic", membershipExpiry: expiryStr });
+    await db.insert(membersTable5).values({ gymId: gym.id, name, email, phone: "", membershipType: "basic", membershipExpiry: expiryStr });
     const token = signGymToken({ userId: user.id, gymId: gym.id, email: user.email, role: user.role });
     res.status(201).json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, gymId: gym.id } });
   } catch (err) {
-    console.error(err);
+    console.error("Member signup error:", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -1408,8 +1457,19 @@ var gym_applications_default = router11;
 var __dirname = path2.dirname(fileURLToPath(import.meta.url));
 var app = express();
 var PORT = Number(process.env.PORT) || 8080;
-app.use(cors());
-app.use(express.json());
+app.use(cors({
+  origin: true,
+  credentials: true
+}));
+app.use(express.json({ limit: "2mb" }));
+app.use(express.urlencoded({ extended: false, limit: "2mb" }));
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("X-XSS-Protection", "1; mode=block");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
 var uploadsDir = path2.resolve(process.cwd(), "uploads");
 app.use("/uploads", express.static(uploadsDir));
 app.get("/api/healthz", (_req, res) => {
@@ -1426,6 +1486,13 @@ app.use("/api/platform-admin", platform_admin_default);
 app.use("/api/notifications", notifications_default);
 app.use("/api/upload", upload_default);
 app.use("/api/gym-applications", gym_applications_default);
+app.use((_req, res) => {
+  res.status(404).json({ error: "Not found" });
+});
+app.use((err, _req, res, _next) => {
+  console.error("Unhandled error:", err.message);
+  res.status(500).json({ error: "Internal server error" });
+});
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`API server running on port ${PORT}`);
 });
