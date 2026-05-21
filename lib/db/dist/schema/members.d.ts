@@ -138,6 +138,23 @@ export declare const membersTable: import("drizzle-orm/pg-core").PgTableWithColu
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
+        memberCode: import("drizzle-orm/pg-core").PgColumn<{
+            name: "member_code";
+            tableName: "members";
+            dataType: "string";
+            columnType: "PgText";
+            data: string;
+            driverParam: string;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: [string, ...string[]];
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
         workoutPlanId: import("drizzle-orm/pg-core").PgColumn<{
             name: "workout_plan_id";
             tableName: "members";

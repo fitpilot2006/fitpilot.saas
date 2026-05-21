@@ -948,7 +948,8 @@ import {
   accessCodesTable as accessCodesTable2,
   gymSubscriptionsTable,
   membersTable as membersTable4,
-  gymApplicationsTable
+  gymApplicationsTable,
+  gymUsersTable as gymUsersTable2
 } from "@workspace/db";
 import { eq as eq8 } from "drizzle-orm";
 init_jwt();
@@ -1214,6 +1215,57 @@ router8.patch("/applications/:id", async (req, res) => {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("[applications patch]", msg);
+    res.status(500).json({ error: msg });
+  }
+});
+router8.post("/impersonate/:gymId", async (req, res) => {
+  try {
+    const gymId = Number(req.params.gymId);
+    const gym = await db8.query.gymsTable.findFirst({ where: eq8(gymsTable4.id, gymId) });
+    if (!gym) {
+      res.status(404).json({ error: "Gym not found" });
+      return;
+    }
+    const owner = await db8.query.gymUsersTable.findFirst({
+      where: eq8(gymUsersTable2.gymId, gymId)
+    });
+    if (!owner) {
+      res.status(404).json({ error: "No users found for this gym" });
+      return;
+    }
+    const token = signGymToken({ userId: owner.id, gymId: owner.gymId, email: owner.email, role: owner.role });
+    res.json({
+      token,
+      user: { id: owner.id, name: owner.name ?? owner.email, email: owner.email, role: owner.role, gymId: owner.gymId },
+      gymName: gym.name
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[impersonate]", msg);
+    res.status(500).json({ error: msg });
+  }
+});
+router8.patch("/gyms/:id/credentials", async (req, res) => {
+  try {
+    const gymId = Number(req.params.id);
+    const { email, password } = req.body;
+    if (!email && !password) {
+      res.status(400).json({ error: "Provide email or password to update" });
+      return;
+    }
+    const owner = await db8.query.gymUsersTable.findFirst({ where: eq8(gymUsersTable2.gymId, gymId) });
+    if (!owner) {
+      res.status(404).json({ error: "No owner found for this gym" });
+      return;
+    }
+    const updates = {};
+    if (email) updates.email = email.trim().toLowerCase();
+    if (password) updates.passwordHash = await bcrypt2.hash(password, 10);
+    const [updated] = await db8.update(gymUsersTable2).set(updates).where(eq8(gymUsersTable2.id, owner.id)).returning();
+    res.json({ id: updated.id, email: updated.email, role: updated.role });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[credentials]", msg);
     res.status(500).json({ error: msg });
   }
 });

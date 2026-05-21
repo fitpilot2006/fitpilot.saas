@@ -2,10 +2,10 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Shield, LogOut, Building2, Key, Plus, Trash2, Ban, CheckCircle,
-  Users, Activity, TrendingUp, Clock, Calendar, Hash, AlertCircle,
-  Edit3, X, ChevronRight, Send, FileText,
+  Users, Activity, Calendar, AlertCircle,
+  Edit3, X, ChevronRight, Send, FileText, Eye, KeyRound,
 } from "lucide-react";
-import { clearPaAuth, getPaUser } from "../../lib/auth.js";
+import { clearPaAuth, getPaUser, setAuth, setImpersonating } from "../../lib/auth.js";
 import { api } from "../../lib/api.js";
 import { formatDate } from "../../lib/utils.js";
 
@@ -75,6 +75,9 @@ export default function PlatformAdminDashboard() {
   const [approveForm, setApproveForm] = useState({ assignedExpiry: "", assignedMemberLimit: "" });
   const [rejectModal, setRejectModal] = useState<GymApplication | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [credsModal, setCredsModal] = useState<Gym | null>(null);
+  const [credsForm, setCredsForm] = useState({ email: "", password: "" });
+  const [credsSuccess, setCredsSuccess] = useState(false);
 
   const { data: stats } = useQuery<PlatformStats>({
     queryKey: ["pa-stats"],
@@ -130,6 +133,25 @@ export default function PlatformAdminDashboard() {
     mutationFn: ({ id, reason }: { id: number; reason: string }) =>
       api.patch(`/platform-admin/applications/${id}`, { action: "reject", rejectionReason: reason }, true),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["pa-applications"] }); qc.invalidateQueries({ queryKey: ["pa-stats"] }); setRejectModal(null); },
+  });
+
+  const impersonateMutation = useMutation({
+    mutationFn: (gymId: number) => api.post(`/platform-admin/impersonate/${gymId}`, {}, true),
+    onSuccess: (data: { token: string; user: any; gymName: string }) => {
+      setAuth(data.token, data.user);
+      setImpersonating(data.gymName);
+      window.location.href = "/dashboard";
+    },
+  });
+
+  const credsMutation = useMutation({
+    mutationFn: ({ gymId, data }: { gymId: number; data: typeof credsForm }) =>
+      api.patch(`/platform-admin/gyms/${gymId}/credentials`, { email: data.email || undefined, password: data.password || undefined }, true),
+    onSuccess: () => {
+      setCredsSuccess(true);
+      qc.invalidateQueries({ queryKey: ["pa-gyms"] });
+      setTimeout(() => { setCredsModal(null); setCredsSuccess(false); setCredsForm({ email: "", password: "" }); }, 1500);
+    },
   });
 
   function handleLogout() { clearPaAuth(); window.location.href = "/platform-admin"; }
@@ -322,6 +344,17 @@ export default function PlatformAdminDashboard() {
                           </td>
                           <td className="px-4 py-4">
                             <div className="flex items-center justify-end gap-1">
+                              <button onClick={() => impersonateMutation.mutate(g.id)}
+                                disabled={impersonateMutation.isPending}
+                                title="Access gym as owner"
+                                className="p-1.5 text-slate-500 hover:text-cyan-400 hover:bg-cyan-500/10 rounded-lg transition-all">
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                              <button onClick={() => { setCredsModal(g); setCredsForm({ email: "", password: "" }); setCredsSuccess(false); }}
+                                title="Change login credentials"
+                                className="p-1.5 text-slate-500 hover:text-amber-400 hover:bg-amber-500/10 rounded-lg transition-all">
+                                <KeyRound className="w-3.5 h-3.5" />
+                              </button>
                               <button onClick={() => openEdit(g)} title="Edit gym"
                                 className="p-1.5 text-slate-500 hover:text-violet-400 hover:bg-violet-500/10 rounded-lg transition-all">
                                 <Edit3 className="w-3.5 h-3.5" />
@@ -668,6 +701,66 @@ export default function PlatformAdminDashboard() {
                   {approveAppMutation.isPending ? "Approving..." : "Approve & Generate Code"}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Change Credentials Modal */}
+      {credsModal && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-md shadow-2xl">
+            <div className="flex items-center justify-between p-5 border-b border-white/5">
+              <div>
+                <h3 className="font-bold text-white flex items-center gap-2">
+                  <KeyRound className="w-4 h-4 text-amber-400" /> Change Login — {credsModal.name}
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">Update the gym owner's email or password</p>
+              </div>
+              <button onClick={() => setCredsModal(null)} className="text-slate-500 hover:text-white p-1 rounded-lg"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="p-5 space-y-4">
+              {credsSuccess ? (
+                <div className="flex flex-col items-center gap-3 py-6">
+                  <div className="w-14 h-14 bg-emerald-500/15 rounded-full flex items-center justify-center border border-emerald-500/30">
+                    <CheckCircle className="w-7 h-7 text-emerald-400" />
+                  </div>
+                  <p className="text-emerald-400 font-semibold">Credentials updated!</p>
+                </div>
+              ) : (
+                <>
+                  <div className="bg-amber-500/8 border border-amber-500/20 rounded-xl p-3 text-xs text-amber-400">
+                    Leave a field blank to keep it unchanged. Only filled fields will be updated.
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">New Email</label>
+                    <input type="email" value={credsForm.email} onChange={e => setCredsForm(f => ({ ...f, email: e.target.value }))}
+                      placeholder="Leave blank to keep current" className={inputCls} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">New Password</label>
+                    <input type="password" value={credsForm.password} onChange={e => setCredsForm(f => ({ ...f, password: e.target.value }))}
+                      placeholder="Leave blank to keep current" className={inputCls} />
+                  </div>
+                  {credsMutation.error && (
+                    <div className="bg-red-500/10 border border-red-500/25 rounded-xl px-4 py-3 text-red-400 text-sm">
+                      {(credsMutation.error as Error).message}
+                    </div>
+                  )}
+                  <div className="flex gap-3 pt-2">
+                    <button onClick={() => setCredsModal(null)} className="flex-1 bg-white/5 hover:bg-white/10 text-white rounded-xl py-2.5 text-sm transition-all">Cancel</button>
+                    <button
+                      onClick={() => {
+                        if (!credsForm.email && !credsForm.password) return;
+                        credsMutation.mutate({ gymId: credsModal.id, data: credsForm });
+                      }}
+                      disabled={credsMutation.isPending || (!credsForm.email && !credsForm.password)}
+                      className="flex-1 bg-amber-600 hover:bg-amber-700 disabled:opacity-40 text-white rounded-xl py-2.5 text-sm font-semibold transition-all">
+                      {credsMutation.isPending ? "Updating..." : "Update Credentials"}
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>

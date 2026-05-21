@@ -1,9 +1,9 @@
 import { Link, useLocation } from "wouter";
-import { clearAuth, getUser } from "../lib/auth.js";
+import { clearAuth, getUser, getImpersonating, clearImpersonating } from "../lib/auth.js";
 import {
   LayoutDashboard, Users, Calendar, CreditCard, Dumbbell, Palette,
-  LogOut, Menu, X, Bell, MessageSquare, Zap,
-  AlertTriangle, CheckCircle,
+  LogOut, Menu, X, Bell, Zap,
+  AlertTriangle, CheckCircle, Shield,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -31,6 +31,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const user = getUser();
+  const impersonatingGym = getImpersonating();
+
+  function exitAdminView() {
+    clearImpersonating();
+    clearAuth();
+    window.location.href = "/platform-admin/dashboard";
+  }
 
   const { data: stats } = useQuery<DashboardStats>({
     queryKey: ["dashboard-stats"],
@@ -198,7 +205,26 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="flex h-screen overflow-hidden" style={{ background: mainBg }}>
+    <div className="flex flex-col h-screen overflow-hidden" style={{ background: mainBg }}>
+      {/* Admin Impersonation Banner */}
+      {impersonatingGym && (
+        <div className="flex-shrink-0 flex items-center justify-between px-4 py-2 bg-violet-600 z-50">
+          <div className="flex items-center gap-2">
+            <Shield className="w-4 h-4 text-white" />
+            <span className="text-white text-sm font-semibold">
+              Admin View: <span className="font-bold">{impersonatingGym}</span>
+            </span>
+            <span className="text-violet-200 text-xs">— viewing as gym owner</span>
+          </div>
+          <button
+            onClick={exitAdminView}
+            className="flex items-center gap-1.5 bg-white/20 hover:bg-white/30 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-all"
+          >
+            <X className="w-3.5 h-3.5" /> Exit Admin View
+          </button>
+        </div>
+      )}
+    <div className="flex flex-1 overflow-hidden">
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex flex-col w-60 flex-shrink-0 border-r border-white/5">
         <SidebarContent />
@@ -300,6 +326,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+    </div>
     </div>
   );
 }

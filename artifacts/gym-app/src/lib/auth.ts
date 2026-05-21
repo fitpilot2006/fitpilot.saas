@@ -2,6 +2,7 @@ const TOKEN_KEY = "gymflow_token";
 const USER_KEY = "gymflow_user";
 const PA_TOKEN_KEY = "pa_token";
 const PA_USER_KEY = "pa_user";
+const IMPERSONATING_KEY = "admin_impersonating";
 
 export interface AuthUser {
   id: number;
@@ -55,4 +56,16 @@ export function setPaAuth(token: string, admin: PlatformAdminUser): void {
 export function clearPaAuth(): void {
   localStorage.removeItem(PA_TOKEN_KEY);
   localStorage.removeItem(PA_USER_KEY);
+}
+
+export function setImpersonating(gymName: string): void {
+  localStorage.setItem(IMPERSONATING_KEY, gymName);
+}
+
+export function getImpersonating(): string | null {
+  return localStorage.getItem(IMPERSONATING_KEY);
+}
+
+export function clearImpersonating(): void {
+  localStorage.removeItem(IMPERSONATING_KEY);
 }

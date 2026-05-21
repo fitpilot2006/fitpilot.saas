@@ -3,10 +3,11 @@ import bcrypt from "bcryptjs";
 import {
   db, platformAdminsTable, gymsTable, accessCodesTable,
   gymSubscriptionsTable, membersTable, gymApplicationsTable,
+  gymUsersTable,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requirePlatformAdmin } from "../middlewares/auth.js";
-import { signPlatformAdminToken } from "../lib/jwt.js";
+import { signGymToken, signPlatformAdminToken } from "../lib/jwt.js";
 
 const router = Router();
 
@@ -214,6 +215,41 @@ router.patch("/applications/:id", async (req, res) => {
       res.json(updated);
     }
   } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[applications patch]", msg); res.status(500).json({ error: msg }); }
+});
+
+// ── IMPERSONATE GYM ───────────────────────────────────────────────────────
+router.post("/impersonate/:gymId", async (req, res) => {
+  try {
+    const gymId = Number(req.params.gymId);
+    const gym = await db.query.gymsTable.findFirst({ where: eq(gymsTable.id, gymId) });
+    if (!gym) { res.status(404).json({ error: "Gym not found" }); return; }
+    const owner = await db.query.gymUsersTable.findFirst({
+      where: eq(gymUsersTable.gymId, gymId),
+    });
+    if (!owner) { res.status(404).json({ error: "No users found for this gym" }); return; }
+    const token = signGymToken({ userId: owner.id, gymId: owner.gymId, email: owner.email, role: owner.role });
+    res.json({
+      token,
+      user: { id: owner.id, name: owner.name ?? owner.email, email: owner.email, role: owner.role, gymId: owner.gymId },
+      gymName: gym.name,
+    });
+  } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[impersonate]", msg); res.status(500).json({ error: msg }); }
+});
+
+// ── CHANGE GYM CREDENTIALS ────────────────────────────────────────────────
+router.patch("/gyms/:id/credentials", async (req, res) => {
+  try {
+    const gymId = Number(req.params.id);
+    const { email, password } = req.body as { email?: string; password?: string };
+    if (!email && !password) { res.status(400).json({ error: "Provide email or password to update" }); return; }
+    const owner = await db.query.gymUsersTable.findFirst({ where: eq(gymUsersTable.gymId, gymId) });
+    if (!owner) { res.status(404).json({ error: "No owner found for this gym" }); return; }
+    const updates: Partial<typeof gymUsersTable.$inferInsert> = {};
+    if (email) updates.email = email.trim().toLowerCase();
+    if (password) updates.passwordHash = await bcrypt.hash(password, 10);
+    const [updated] = await db.update(gymUsersTable).set(updates).where(eq(gymUsersTable.id, owner.id)).returning();
+    res.json({ id: updated.id, email: updated.email, role: updated.role });
+  } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[credentials]", msg); res.status(500).json({ error: msg }); }
 });
 
 export default router;

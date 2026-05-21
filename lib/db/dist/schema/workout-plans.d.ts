@@ -71,14 +71,14 @@ export declare const workoutPlansTable: import("drizzle-orm/pg-core").PgTableWit
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-        level: import("drizzle-orm/pg-core").PgColumn<{
-            name: "level";
+        difficulty: import("drizzle-orm/pg-core").PgColumn<{
+            name: "difficulty";
             tableName: "workout_plans";
             dataType: "string";
             columnType: "PgText";
             data: string;
             driverParam: string;
-            notNull: true;
+            notNull: false;
             hasDefault: true;
             isPrimaryKey: false;
             isAutoincrement: false;
@@ -95,8 +95,8 @@ export declare const workoutPlansTable: import("drizzle-orm/pg-core").PgTableWit
             columnType: "PgInteger";
             data: number;
             driverParam: string | number;
-            notNull: true;
-            hasDefault: true;
+            notNull: false;
+            hasDefault: false;
             isPrimaryKey: false;
             isAutoincrement: false;
             hasRuntimeDefault: false;
@@ -112,7 +112,7 @@ export declare const workoutPlansTable: import("drizzle-orm/pg-core").PgTableWit
             columnType: "PgJsonb";
             data: unknown;
             driverParam: unknown;
-            notNull: true;
+            notNull: false;
             hasDefault: true;
             isPrimaryKey: false;
             isAutoincrement: false;
@@ -160,12 +160,12 @@ export declare const workoutPlansTable: import("drizzle-orm/pg-core").PgTableWit
     dialect: "pg";
 }>;
 export declare const insertWorkoutPlanSchema: z.ZodObject<{
-    name: z.ZodString;
     gymId: z.ZodInt;
+    name: z.ZodString;
     description: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    level: z.ZodOptional<z.ZodString>;
-    durationWeeks: z.ZodOptional<z.ZodInt>;
-    exercises: z.ZodOptional<z.ZodType<import("drizzle-zod").Json, unknown, z.core.$ZodTypeInternals<import("drizzle-zod").Json, unknown>>>;
+    difficulty: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    durationWeeks: z.ZodOptional<z.ZodNullable<z.ZodInt>>;
+    exercises: z.ZodOptional<z.ZodNullable<z.ZodType<import("drizzle-zod").Json, unknown, z.core.$ZodTypeInternals<import("drizzle-zod").Json, unknown>>>>;
 }, {
     out: {};
     in: {};
