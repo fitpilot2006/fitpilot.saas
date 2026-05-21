@@ -294,7 +294,7 @@ export default function StaffPage() {
       <div className="flex gap-1 bg-slate-800/60 border border-white/5 rounded-xl p-1">
         {tabs.map(({ key, label, icon: Icon }) => (
           <button key={key} onClick={() => { setTab(key); if (key !== "scanner") stopScanner(); }}
-            className={`flex items-center gap-2 flex-1 justify-center px-3 py-2 rounded-lg text-sm font-medium transition-all ${tab === key ? "bg-orange-500 text-white shadow" : "text-slate-400 hover:text-white hover:bg-white/5"}`}>
+            className={`flex items-center gap-2 flex-1 justify-center px-3 py-2 rounded-lg text-sm font-medium transition-all ${tab === key ? "text-white shadow" : "text-slate-400 hover:text-white hover:bg-white/5"}`} style={tab === key ? { background: "var(--gym-primary)" } : {}}>
             <Icon className="w-3.5 h-3.5" /> {label}
           </button>
         ))}
@@ -370,7 +370,8 @@ export default function StaffPage() {
                     </div>
                     <div className="flex gap-2 flex-wrap justify-center">
                       <button onClick={() => startScanner("environment")}
-                        className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-lg shadow-orange-500/25 active:scale-95">
+                        className="flex items-center gap-2 text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-all active:scale-95"
+                        style={{ background: "var(--gym-primary)" }}>
                         <Camera className="w-4 h-4" /> Retry
                       </button>
                       <button onClick={() => startScanner("user")}
@@ -395,7 +396,8 @@ export default function StaffPage() {
                     </div>
                     <div className="flex gap-2">
                       <button onClick={() => startScanner("environment")}
-                        className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-7 py-3 rounded-xl font-bold text-sm transition-all shadow-lg shadow-orange-500/25 active:scale-95">
+                        className="flex items-center gap-2 text-white px-7 py-3 rounded-xl font-bold text-sm transition-all active:scale-95"
+                        style={{ background: "var(--gym-primary)" }}>
                         <Camera className="w-4 h-4" /> Start Camera
                       </button>
                       <button onClick={() => startScanner("user")}
@@ -486,7 +488,8 @@ export default function StaffPage() {
                             onSuccess: () => { playBeep(true); setScanResult({ success: true, member: m }); setTab("scanner"); },
                           });
                         }}
-                        className="flex items-center gap-1.5 bg-orange-500 hover:bg-orange-600 disabled:opacity-40 text-white text-xs px-3 py-1.5 rounded-xl font-semibold transition-all active:scale-95">
+                        className="flex items-center gap-1.5 disabled:opacity-40 text-white text-xs px-3 py-1.5 rounded-xl font-semibold transition-all active:scale-95"
+                        style={{ background: "var(--gym-primary)" }}>
                         <Zap className="w-3 h-3" /> Check In
                       </button>
                     )}

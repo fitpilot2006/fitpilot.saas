@@ -90,7 +90,7 @@ export default function WorkoutPlansPage() {
           <h1 className="text-2xl font-bold text-white">Workout Plans</h1>
           <p className="text-slate-400 text-sm mt-1">{plans.length} plans created</p>
         </div>
-        <button onClick={openAdd} className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+        <button onClick={openAdd} className="flex items-center gap-2 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all active:scale-95" style={{ background: "var(--gym-primary)" }}>
           <Plus className="w-4 h-4" /> New Plan
         </button>
       </div>
@@ -98,7 +98,7 @@ export default function WorkoutPlansPage() {
       <div className="space-y-3">
         {isLoading ? (
           <div className="flex items-center justify-center py-12">
-            <div className="animate-spin rounded-full h-6 w-6 border-2 border-orange-500 border-t-transparent" />
+            <div className="animate-spin rounded-full h-6 w-6 border-2 border-t-transparent" style={{ borderColor: "var(--gym-primary)", borderTopColor: "transparent" }} />
           </div>
         ) : plans.length === 0 ? (
           <div className="bg-slate-800 rounded-xl border border-slate-700 py-12 text-center text-slate-500">
@@ -211,7 +211,7 @@ export default function WorkoutPlansPage() {
 
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={closeModal} className="flex-1 bg-slate-700 hover:bg-slate-600 text-white rounded-lg py-2.5 text-sm font-medium transition-colors">Cancel</button>
-                <button type="submit" disabled={isPending} className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white rounded-lg py-2.5 text-sm font-medium transition-colors">
+                <button type="submit" disabled={isPending} className="flex-1 disabled:opacity-50 text-white rounded-lg py-2.5 text-sm font-medium transition-all active:scale-95" style={{ background: "var(--gym-primary)" }}>
                   {isPending ? "Saving..." : modal === "edit" ? "Save Changes" : "Create Plan"}
                 </button>
               </div>

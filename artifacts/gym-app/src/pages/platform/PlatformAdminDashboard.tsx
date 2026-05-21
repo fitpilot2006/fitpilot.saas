@@ -175,7 +175,7 @@ export default function PlatformAdminDashboard() {
   return (
     <div className="min-h-screen bg-slate-950">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-slate-900/90 backdrop-blur border-b border-white/5 px-6 py-3 flex items-center justify-between">
+      <header className="sticky top-0 z-40 bg-slate-900/90 backdrop-blur border-b border-white/5 px-4 lg:px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 bg-violet-600 rounded-lg flex items-center justify-center shadow-lg shadow-violet-500/30">
             <Shield className="text-white w-4 h-4" />
@@ -191,10 +191,10 @@ export default function PlatformAdminDashboard() {
         </button>
       </header>
 
-      <main className="max-w-7xl mx-auto p-6 space-y-6">
+      <main className="max-w-7xl mx-auto p-4 lg:p-6 space-y-5">
         {/* Stat cards */}
         {stats && (
-          <div className="grid grid-cols-2 lg:grid-cols-7 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
             <StatCard label="Total Gyms" value={stats.totalGyms} color="text-white" />
             <StatCard label="Active" value={stats.activeGyms} sub="gyms" color="text-emerald-400" />
             <StatCard label="Suspended" value={stats.suspendedGyms} sub="gyms" color="text-red-400" />
@@ -206,26 +206,28 @@ export default function PlatformAdminDashboard() {
         )}
 
         {/* Tab nav */}
-        <div className="flex flex-wrap gap-1 bg-slate-900 border border-white/5 rounded-2xl p-1.5 w-fit">
-          {tabs.map(({ key, label, icon: Icon, badge }) => (
-            <button key={key} onClick={() => setTab(key)}
-              className={`relative flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
-                tab === key ? "bg-violet-600 text-white shadow-lg shadow-violet-500/25" : "text-slate-400 hover:text-white hover:bg-white/5"
-              }`}>
-              <Icon className="w-4 h-4" /> {label}
-              {badge != null && badge > 0 && (
-                <span className={`absolute -top-1 -right-1 w-4 h-4 text-xs font-bold flex items-center justify-center rounded-full ${
-                  tab === key ? "bg-white text-violet-700" : "bg-amber-500 text-white"
-                }`}>{badge}</span>
-              )}
-            </button>
-          ))}
+        <div className="overflow-x-auto pb-0.5 -mx-1 px-1">
+          <div className="flex gap-1 bg-slate-900 border border-white/5 rounded-2xl p-1.5 w-fit min-w-full sm:min-w-0">
+            {tabs.map(({ key, label, icon: Icon, badge }) => (
+              <button key={key} onClick={() => setTab(key)}
+                className={`relative flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all whitespace-nowrap flex-shrink-0 ${
+                  tab === key ? "bg-violet-600 text-white shadow-lg shadow-violet-500/25" : "text-slate-400 hover:text-white hover:bg-white/5"
+                }`}>
+                <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> {label}
+                {badge != null && badge > 0 && (
+                  <span className={`absolute -top-1 -right-1 w-4 h-4 text-xs font-bold flex items-center justify-center rounded-full ${
+                    tab === key ? "bg-white text-violet-700" : "bg-amber-500 text-white"
+                  }`}>{badge}</span>
+                )}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* OVERVIEW */}
         {tab === "overview" && (
           <div className="space-y-4">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="bg-slate-900 border border-white/5 rounded-2xl p-5">
                 <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-violet-400" /> Recent Gyms

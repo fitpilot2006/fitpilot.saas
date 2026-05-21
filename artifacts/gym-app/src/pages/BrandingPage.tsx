@@ -177,7 +177,8 @@ export default function BrandingPage() {
           <p className="text-slate-400 text-sm mt-0.5">Customize your gym's look and feel</p>
         </div>
         <button onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending}
-          className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 active:scale-95 text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-lg shadow-orange-500/20">
+          className="flex items-center gap-2 disabled:opacity-50 active:scale-95 text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-all"
+          style={{ background: "var(--gym-primary)", boxShadow: "0 4px 14px var(--gym-primary-20)" }}>
           {saved ? <CheckCheck className="w-4 h-4" /> : <Save className="w-4 h-4" />}
           {updateMutation.isPending ? "Saving..." : saved ? "Saved!" : "Save Changes"}
         </button>
@@ -218,7 +219,8 @@ export default function BrandingPage() {
       <div className="flex gap-1 flex-wrap bg-slate-800/60 border border-white/5 rounded-2xl p-1">
         {tabs.map(({ key, label, icon: Icon }) => (
           <button key={key} onClick={() => setSection(key)}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-all ${section === key ? "bg-orange-500 text-white shadow" : "text-slate-400 hover:text-white hover:bg-white/5"}`}>
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-all ${section === key ? "text-white shadow" : "text-slate-400 hover:text-white hover:bg-white/5"}`}
+            style={section === key ? { background: "var(--gym-primary)" } : {}}>
             <Icon className="w-3.5 h-3.5" />
             {label}
           </button>
@@ -404,7 +406,8 @@ export default function BrandingPage() {
         )}
 
         <button type="submit" disabled={updateMutation.isPending}
-          className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 active:scale-95 text-white px-6 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-lg shadow-orange-500/20">
+          className="flex items-center gap-2 disabled:opacity-50 active:scale-95 text-white px-6 py-2.5 rounded-xl font-semibold text-sm transition-all"
+          style={{ background: "var(--gym-primary)", boxShadow: "0 4px 14px var(--gym-primary-20)" }}>
           {saved ? <CheckCheck className="w-4 h-4" /> : <Save className="w-4 h-4" />}
           {updateMutation.isPending ? "Saving..." : saved ? "Saved!" : "Save Changes"}
         </button>

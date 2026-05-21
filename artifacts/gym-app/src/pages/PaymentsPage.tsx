@@ -192,7 +192,8 @@ export default function PaymentsPage() {
         <div className="flex gap-1 bg-slate-800/60 border border-white/5 rounded-xl p-1">
           {FILTER_TABS.map(({ value, label, count }) => (
             <button key={value} onClick={() => setStatusFilter(value)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${statusFilter === value ? "bg-orange-500 text-white" : "text-slate-400 hover:text-white"}`}>
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${statusFilter === value ? "text-white" : "text-slate-400 hover:text-white"}`}
+              style={statusFilter === value ? { background: "var(--gym-primary)" } : {}}>
               {label}
               <span className={`ml-1 ${statusFilter === value ? "text-orange-100" : "text-slate-600"}`}>{count}</span>
             </button>
@@ -201,15 +202,17 @@ export default function PaymentsPage() {
         <div className="relative flex-1 min-w-[180px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search payments..."
-            className="w-full bg-slate-800/60 border border-white/5 rounded-xl pl-9 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-orange-500/50" />
+            className="w-full bg-slate-800/60 border border-white/5 rounded-xl pl-9 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-white/30" />
         </div>
       </div>
 
       {/* Table */}
       <div className="bg-slate-800/60 border border-white/5 rounded-2xl overflow-hidden">
         {isLoading ? (
-          <div className="py-12 flex items-center justify-center">
-            <div className="animate-spin rounded-full h-6 w-6 border-2 border-orange-500 border-t-transparent" />
+          <div className="p-4 space-y-2">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="skeleton h-12 rounded-xl" style={{ opacity: 1 - i * 0.1 }} />
+            ))}
           </div>
         ) : filtered.length === 0 ? (
           <div className="py-12 text-center">
@@ -296,7 +299,7 @@ export default function PaymentsPage() {
                 <div>
                   <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Amount *</label>
                   <input type="number" step="0.01" min="0" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} required placeholder="0.00"
-                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500/50" />
+                    className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-white/30" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Currency</label>
@@ -310,7 +313,7 @@ export default function PaymentsPage() {
               <div>
                 <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Due Date *</label>
                 <input type="date" value={form.dueDate} onChange={e => setForm(f => ({ ...f, dueDate: e.target.value }))} required
-                  className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500/50" />
+                  className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-white/30" />
               </div>
 
               <div>
@@ -326,7 +329,7 @@ export default function PaymentsPage() {
               <div>
                 <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Description</label>
                 <input type="text" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="Monthly membership fee..."
-                  className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-orange-500/50" />
+                  className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-white/30" />
               </div>
 
               <div className="flex gap-3 pt-2">

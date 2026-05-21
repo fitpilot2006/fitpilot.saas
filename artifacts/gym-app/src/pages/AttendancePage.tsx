@@ -136,7 +136,8 @@ export default function AttendancePage() {
           </p>
         </div>
         <button onClick={() => setShowModal(true)}
-          className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-orange-500/20">
+          className="flex items-center gap-2 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-all active:scale-95"
+          style={{ background: "var(--gym-primary)", boxShadow: `0 4px 14px var(--gym-primary-20)` }}>
           <Plus className="w-4 h-4" /> Check In
         </button>
       </div>
@@ -192,8 +193,10 @@ export default function AttendancePage() {
       {/* Records Table */}
       <div className="bg-slate-800/60 border border-white/5 rounded-2xl overflow-hidden">
         {isLoading ? (
-          <div className="py-12 flex items-center justify-center">
-            <div className="animate-spin rounded-full h-6 w-6 border-2 border-orange-500 border-t-transparent" />
+          <div className="p-4 space-y-2">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="skeleton h-12 rounded-xl" style={{ opacity: 1 - i * 0.1 }} />
+            ))}
           </div>
         ) : filtered.length === 0 ? (
           <div className="py-12 text-center">
@@ -254,11 +257,13 @@ export default function AttendancePage() {
             {/* Mode Toggle */}
             <div className="flex gap-1 m-4 bg-slate-800 rounded-xl p-1">
               <button onClick={() => { setMode("manual"); stopCamera(); setScanResult(null); setScannedMember(null); }}
-                className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium transition-all ${mode === "manual" ? "bg-orange-500 text-white" : "text-slate-400 hover:text-white"}`}>
+                className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium transition-all ${mode === "manual" ? "text-white" : "text-slate-400 hover:text-white"}`}
+                style={mode === "manual" ? { background: "var(--gym-primary)" } : {}}>
                 <Users className="w-4 h-4" /> Manual
               </button>
               <button onClick={() => setMode("qr")}
-                className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium transition-all ${mode === "qr" ? "bg-orange-500 text-white" : "text-slate-400 hover:text-white"}`}>
+                className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium transition-all ${mode === "qr" ? "text-white" : "text-slate-400 hover:text-white"}`}
+                style={mode === "qr" ? { background: "var(--gym-primary)" } : {}}>
                 <QrCode className="w-4 h-4" /> QR Scan
               </button>
             </div>
@@ -341,7 +346,8 @@ export default function AttendancePage() {
                     checkInMutation.mutate({ memberId: Number(memberId), notes: notes || null });
                   }}
                   disabled={checkInMutation.isPending || !memberId}
-                  className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-40 text-white rounded-xl py-2.5 text-sm font-semibold transition-all shadow-lg shadow-orange-500/20"
+                  className="flex-1 disabled:opacity-40 text-white rounded-xl py-2.5 text-sm font-semibold transition-all active:scale-95"
+                  style={{ background: "var(--gym-primary)", boxShadow: `0 4px 16px var(--gym-primary-20)` }}
                 >
                   {checkInMutation.isPending ? "Checking in..." : "Check In"}
                 </button>

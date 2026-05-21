@@ -223,16 +223,21 @@ export default function DashboardPage() {
 
       {/* Member Join Code Banner */}
       {stats?.memberJoinCode && (
-        <div className="relative overflow-hidden bg-gradient-to-r from-orange-500/15 via-amber-500/8 to-transparent border border-orange-500/25 rounded-2xl p-4">
-          <div className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-orange-400 to-amber-500 rounded-l-2xl" />
+        <div className="relative overflow-hidden rounded-2xl p-4 border"
+          style={{ background: `linear-gradient(to right, ${primary}18, ${primary}08, transparent)`, borderColor: `${primary}30` }}>
+          <div className="absolute inset-y-0 left-0 w-1 rounded-l-2xl"
+            style={{ background: `linear-gradient(to bottom, ${primary}, ${primary}99)` }} />
           <div className="flex items-center justify-between gap-4 pl-2">
             <div>
-              <p className="text-xs font-semibold text-orange-400 uppercase tracking-wider">Member Join Code</p>
+              <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: primary }}>Member Join Code</p>
               <p className="text-2xl font-bold text-white font-mono mt-0.5 tracking-[0.3em]">{stats.memberJoinCode}</p>
               <p className="text-xs text-slate-400 mt-0.5">Share with new members to join your gym</p>
             </div>
             <button onClick={copyCode}
-              className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white text-sm font-semibold px-4 py-2 rounded-xl transition-all shadow-lg shadow-orange-500/25 flex-shrink-0">
+              className="flex items-center gap-2 active:scale-95 text-white text-sm font-semibold px-4 py-2 rounded-xl transition-all flex-shrink-0"
+              style={{ background: primary, boxShadow: `0 4px 16px ${primary}40` }}
+              onMouseEnter={e => (e.currentTarget.style.filter = "brightness(1.1)")}
+              onMouseLeave={e => (e.currentTarget.style.filter = "brightness(1)")}>
               {copied ? <CheckCheck className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
               {copied ? "Copied!" : "Copy"}
             </button>
@@ -298,18 +303,18 @@ export default function DashboardPage() {
               <AreaChart data={chartAttendance} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="attendGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#f97316" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#f97316" stopOpacity={0} />
+                    <stop offset="5%" stopColor={primary} stopOpacity={0.3} />
+                    <stop offset="95%" stopColor={primary} stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#ffffff06" />
                 <XAxis dataKey="name" tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
                 <Tooltip content={<CustomTooltip />} />
-                <Area type="monotone" dataKey="value" stroke="#f97316" strokeWidth={2.5}
+                <Area type="monotone" dataKey="value" stroke={primary} strokeWidth={2.5}
                   fill="url(#attendGrad)"
-                  dot={{ fill: "#f97316", r: 3.5, strokeWidth: 0 }}
-                  activeDot={{ r: 6, fill: "#f97316", strokeWidth: 2, stroke: "#0f172a" }} />
+                  dot={{ fill: primary, r: 3.5, strokeWidth: 0 }}
+                  activeDot={{ r: 6, fill: primary, strokeWidth: 2, stroke: "#0f172a" }} />
               </AreaChart>
             </ResponsiveContainer>
           ) : (

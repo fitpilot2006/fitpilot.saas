@@ -116,7 +116,8 @@ export default function NotificationsPage() {
           <p className="text-slate-400 text-sm mt-0.5">WhatsApp direct alerts · reminder rules · message templates</p>
         </div>
         <button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}
-          className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 active:scale-95 text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-lg shadow-orange-500/20">
+          className="flex items-center gap-2 disabled:opacity-50 active:scale-95 text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-all"
+          style={{ background: "var(--gym-primary)", boxShadow: "0 4px 14px var(--gym-primary-20)" }}>
           {saved ? <CheckCheck className="w-4 h-4" /> : <Save className="w-4 h-4" />}
           {saveMutation.isPending ? "Saving..." : saved ? "Saved!" : "Save Settings"}
         </button>
@@ -126,7 +127,8 @@ export default function NotificationsPage() {
       <div className="flex gap-1 bg-slate-800/60 border border-white/5 rounded-2xl p-1">
         {sections.map(({ key, label, icon: Icon }) => (
           <button key={key} onClick={() => setSection(key)}
-            className={`flex items-center gap-2 flex-1 justify-center px-3 py-2 rounded-xl text-sm font-medium transition-all ${section === key ? "bg-orange-500 text-white shadow" : "text-slate-400 hover:text-white hover:bg-white/5"}`}>
+            className={`flex items-center gap-2 flex-1 justify-center px-3 py-2 rounded-xl text-sm font-medium transition-all ${section === key ? "text-white shadow" : "text-slate-400 hover:text-white hover:bg-white/5"}`}
+            style={section === key ? { background: "var(--gym-primary)" } : {}}>
             <Icon className="w-3.5 h-3.5" />{label}
           </button>
         ))}

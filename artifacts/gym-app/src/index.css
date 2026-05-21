@@ -5,8 +5,25 @@
   --color-primary-foreground: #ffffff;
 }
 
-* {
+:root {
+  --gym-primary: #f97316;
+  --gym-sidebar: #0a0a0f;
+  --gym-main-bg: #0d0d12;
+  --gym-primary-20: #f9731633;
+  --gym-primary-10: #f973161a;
+  --gym-card-bg: rgba(255, 255, 255, 0.04);
+  --gym-border: rgba(255, 255, 255, 0.07);
+  --gym-input-bg: rgba(255, 255, 255, 0.05);
+}
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
+}
+
+html {
+  overflow-x: hidden;
 }
 
 body {
@@ -14,15 +31,46 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background-color: #0f172a;
   color: #f1f5f9;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 ::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
-  background: #1e293b;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
   background: #475569;
-  border-radius: 3px;
+}
+
+@keyframes shimmer {
+  0% { background-position: -400% 0; }
+  100% { background-position: 400% 0; }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 25%,
+    rgba(255, 255, 255, 0.09) 50%,
+    rgba(255, 255, 255, 0.04) 75%
+  );
+  background-size: 400% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+img {
+  max-width: 100%;
+}
+
+input, textarea, select {
+  font-family: inherit;
 }
