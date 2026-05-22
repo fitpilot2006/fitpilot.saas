@@ -124,7 +124,7 @@ export default function NotificationsPage() {
       </div>
 
       {/* Section nav */}
-      <div className="flex gap-1 bg-slate-800/60 border border-white/5 rounded-2xl p-1">
+      <div className="flex gap-1 bg-slate-800 border border-white/5 rounded-2xl p-1">
         {sections.map(({ key, label, icon: Icon }) => (
           <button key={key} onClick={() => setSection(key)}
             className={`flex items-center gap-2 flex-1 justify-center px-3 py-2 rounded-xl text-sm font-medium transition-all ${section === key ? "text-white shadow" : "text-slate-400 hover:text-white hover:bg-white/5"}`}
@@ -148,7 +148,7 @@ export default function NotificationsPage() {
           </div>
 
           {/* Expiring Soon */}
-          <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-5">
+          <div className="bg-slate-800 border border-white/5 rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-3">
               <Clock className="w-4 h-4 text-amber-400" />
               <h3 className="text-sm font-semibold text-white">Expiring Soon</h3>
@@ -164,7 +164,7 @@ export default function NotificationsPage() {
                     .replace("{expiryDate}", m.membershipExpiry)
                     .replace("{daysLeft}", String(Math.ceil((new Date(m.membershipExpiry).getTime() - Date.now()) / 86400000)));
                   return (
-                    <div key={m.id} className="flex items-center gap-3 px-3 py-2.5 bg-slate-900/60 rounded-xl">
+                    <div key={m.id} className="flex items-center gap-3 px-3 py-2.5 bg-slate-900 rounded-xl">
                       <div className="w-8 h-8 bg-amber-500/15 rounded-lg flex items-center justify-center flex-shrink-0">
                         <span className="text-xs font-bold text-amber-400">{m.name[0]}</span>
                       </div>
@@ -184,7 +184,7 @@ export default function NotificationsPage() {
           </div>
 
           {/* Overdue */}
-          <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-5">
+          <div className="bg-slate-800 border border-white/5 rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-3">
               <UserX className="w-4 h-4 text-red-400" />
               <h3 className="text-sm font-semibold text-white">Overdue Members</h3>
@@ -199,7 +199,7 @@ export default function NotificationsPage() {
                     .replace("{member_name}", m.name)
                     .replace(/{gym_name}/g, "the gym");
                   return (
-                    <div key={m.id} className="flex items-center gap-3 px-3 py-2.5 bg-slate-900/60 rounded-xl">
+                    <div key={m.id} className="flex items-center gap-3 px-3 py-2.5 bg-slate-900 rounded-xl">
                       <div className="w-8 h-8 bg-red-500/15 rounded-lg flex items-center justify-center flex-shrink-0">
                         <span className="text-xs font-bold text-red-400">{m.name[0]}</span>
                       </div>
@@ -219,14 +219,14 @@ export default function NotificationsPage() {
           </div>
 
           {/* All members quick send */}
-          <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-5">
+          <div className="bg-slate-800 border border-white/5 rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-3">
               <Phone className="w-4 h-4 text-blue-400" />
               <h3 className="text-sm font-semibold text-white">Send to Any Member</h3>
             </div>
             <div className="space-y-2">
               {members.slice(0, 10).map(m => (
-                <div key={m.id} className="flex items-center gap-3 px-3 py-2 bg-slate-900/60 rounded-xl">
+                <div key={m.id} className="flex items-center gap-3 px-3 py-2 bg-slate-900 rounded-xl">
                   <div className="w-7 h-7 bg-blue-500/15 rounded-lg flex items-center justify-center flex-shrink-0">
                     <span className="text-xs font-bold text-blue-400">{m.name[0]}</span>
                   </div>
@@ -250,7 +250,7 @@ export default function NotificationsPage() {
 
       {/* REMINDER RULES */}
       {section === "reminders" && (
-        <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-6 space-y-5">
+        <div className="bg-slate-800 border border-white/5 rounded-2xl p-6 space-y-5">
           <div>
             <h3 className="text-sm font-semibold text-white">Automatic Reminder Rules</h3>
             <p className="text-xs text-slate-500 mt-0.5">Configure thresholds for the Quick Alerts tab above.</p>
@@ -322,7 +322,7 @@ export default function NotificationsPage() {
       {/* MESSAGE TEMPLATES */}
       {section === "templates" && (
         <div className="space-y-4">
-          <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-4">
+          <div className="bg-slate-800 border border-white/5 rounded-2xl p-4">
             <p className="text-xs font-medium text-slate-400 mb-2">Available Variables</p>
             <div className="flex flex-wrap gap-1.5">
               {TEMPLATE_VARS.map(v => (
@@ -337,7 +337,7 @@ export default function NotificationsPage() {
             { key: "expiryTemplate" as keyof typeof form, label: "Expiry Reminder Template", icon: Clock },
             { key: "welcomeTemplate" as keyof typeof form, label: "Welcome Message Template", icon: Heart },
           ].map(({ key, label, icon: Icon }) => (
-            <div key={key as string} className="bg-slate-800/60 border border-white/5 rounded-2xl p-5 space-y-3">
+            <div key={key as string} className="bg-slate-800 border border-white/5 rounded-2xl p-5 space-y-3">
               <div className="flex items-center gap-2">
                 <Icon className="w-4 h-4" style={{ color: "var(--gym-primary)" }} />
                 <h3 className="text-sm font-semibold text-white">{label}</h3>

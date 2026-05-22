@@ -72,7 +72,7 @@ function ImageUploader({
         onDragLeave={() => setDragOver(false)}
         onDrop={e => { e.preventDefault(); setDragOver(false); handleFile(e.dataTransfer.files); }}
         className={`relative border-2 border-dashed rounded-2xl p-5 text-center transition-all cursor-pointer ${
-          dragOver ? "border-white/40 bg-white/5" : "border-white/10 bg-slate-900/60 hover:border-white/20"
+          dragOver ? "border-white/40 bg-white/5" : "border-white/10 bg-slate-900 hover:border-white/20"
         }`}
         onClick={() => inputRef.current?.click()}
       >
@@ -216,7 +216,7 @@ export default function BrandingPage() {
       </div>
 
       {/* Tab Nav */}
-      <div className="flex gap-1 flex-wrap bg-slate-800/60 border border-white/5 rounded-2xl p-1">
+      <div className="flex gap-1 flex-wrap bg-slate-800 border border-white/5 rounded-2xl p-1">
         {tabs.map(({ key, label, icon: Icon }) => (
           <button key={key} onClick={() => setSection(key)}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-all ${section === key ? "text-white shadow" : "text-slate-400 hover:text-white hover:bg-white/5"}`}
@@ -230,7 +230,7 @@ export default function BrandingPage() {
       <form onSubmit={e => { e.preventDefault(); updateMutation.mutate(); }} className="space-y-5">
         {/* Identity */}
         {section === "identity" && (
-          <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-6 space-y-4">
+          <div className="bg-slate-800 border border-white/5 rounded-2xl p-6 space-y-4">
             <h2 className="text-sm font-semibold text-white">Gym Identity</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
@@ -249,7 +249,7 @@ export default function BrandingPage() {
 
         {/* Theme Presets */}
         {section === "theme" && (
-          <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-6 space-y-5">
+          <div className="bg-slate-800 border border-white/5 rounded-2xl p-6 space-y-5">
             <div>
               <h2 className="text-sm font-semibold text-white">Theme Presets</h2>
               <p className="text-xs text-slate-500 mt-0.5">Choose a preset to apply a complete color scheme instantly</p>
@@ -290,7 +290,7 @@ export default function BrandingPage() {
 
         {/* Colors */}
         {section === "colors" && (
-          <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-6 space-y-5">
+          <div className="bg-slate-800 border border-white/5 rounded-2xl p-6 space-y-5">
             <h2 className="text-sm font-semibold text-white">Color Customization</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               {([
@@ -323,7 +323,7 @@ export default function BrandingPage() {
 
         {/* Typography */}
         {section === "typography" && (
-          <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-6 space-y-5">
+          <div className="bg-slate-800 border border-white/5 rounded-2xl p-6 space-y-5">
             <h2 className="text-sm font-semibold text-white">Typography</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
@@ -352,7 +352,7 @@ export default function BrandingPage() {
 
         {/* Media — file upload */}
         {section === "media" && (
-          <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-6 space-y-5">
+          <div className="bg-slate-800 border border-white/5 rounded-2xl p-6 space-y-5">
             <div>
               <h2 className="text-sm font-semibold text-white">Media & Assets</h2>
               <p className="text-xs text-slate-500 mt-0.5">Upload images from your device or drag and drop. Max 5 MB per file.</p>
@@ -382,7 +382,7 @@ export default function BrandingPage() {
 
         {/* Contact */}
         {section === "contact" && (
-          <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-6 space-y-4">
+          <div className="bg-slate-800 border border-white/5 rounded-2xl p-6 space-y-4">
             <h2 className="text-sm font-semibold text-white">Contact Information</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {([

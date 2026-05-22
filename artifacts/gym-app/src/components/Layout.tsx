@@ -117,7 +117,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
 
           {user && (
-            <div className="mt-3 px-3 py-2.5 rounded-xl bg-white/8 border border-white/8 backdrop-blur-sm flex items-center gap-2.5">
+            <div className="mt-3 px-3 py-2.5 rounded-xl bg-white/10 border border-white/8 flex items-center gap-2.5">
               {branding?.thumbnailUrl ? (
                 <img
                   src={branding.thumbnailUrl}
@@ -233,7 +233,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {/* Mobile sidebar overlay */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
+          <div className="absolute inset-0 bg-black/85" onClick={() => setMobileOpen(false)} />
           <aside className="relative flex flex-col w-64 h-full shadow-2xl">
             <button
               onClick={() => setMobileOpen(false)}
@@ -249,7 +249,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {/* Main content */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top header */}
-        <header className="flex items-center justify-between px-4 lg:px-6 py-3 bg-slate-900/60 backdrop-blur-xl border-b border-white/5 flex-shrink-0">
+        <header className="flex items-center justify-between px-4 lg:px-6 py-3 bg-slate-900 lg:bg-slate-900/70 lg:backdrop-blur-xl border-b border-white/5 flex-shrink-0">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileOpen(true)}
@@ -322,8 +322,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
-          {children}
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 lg:p-6">
+          <div className="min-w-0 w-full">
+            {children}
+          </div>
         </main>
       </div>
     </div>

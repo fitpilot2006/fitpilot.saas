@@ -113,7 +113,7 @@ export default function SignupGymPage() {
 
         {/* ── REGISTER VIEW ── */}
         {view === "register" && (
-          <div className="bg-white/5 backdrop-blur-2xl rounded-2xl p-8 border border-white/10 shadow-2xl">
+          <div className="bg-slate-800 rounded-2xl p-8 border border-white/10 shadow-2xl">
             <div className="flex items-center gap-3 mb-6">
               <Link href="/login">
                 <button className="text-white/30 hover:text-white transition-colors p-1.5 hover:bg-white/5 rounded-lg">
@@ -198,7 +198,7 @@ export default function SignupGymPage() {
 
         {/* ── APPLY VIEW ── */}
         {view === "apply" && (
-          <div className="bg-white/5 backdrop-blur-2xl rounded-2xl border border-white/10 shadow-2xl overflow-hidden">
+          <div className="bg-slate-800 rounded-2xl border border-white/10 shadow-2xl overflow-hidden">
             <div className="flex items-center gap-3 p-6 border-b border-white/8">
               <button onClick={() => setView("register")}
                 className="text-white/30 hover:text-white transition-colors p-1.5 hover:bg-white/5 rounded-lg">

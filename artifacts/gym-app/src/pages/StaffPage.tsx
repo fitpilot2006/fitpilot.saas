@@ -291,7 +291,7 @@ export default function StaffPage() {
         <p className="text-slate-400 text-sm mt-0.5">QR attendance scanner · member lookup · daily log</p>
       </div>
 
-      <div className="flex gap-1 bg-slate-800/60 border border-white/5 rounded-xl p-1">
+      <div className="flex gap-1 bg-slate-800 border border-white/5 rounded-xl p-1">
         {tabs.map(({ key, label, icon: Icon }) => (
           <button key={key} onClick={() => { setTab(key); if (key !== "scanner") stopScanner(); }}
             className={`flex items-center gap-2 flex-1 justify-center px-3 py-2 rounded-lg text-sm font-medium transition-all ${tab === key ? "text-white shadow" : "text-slate-400 hover:text-white hover:bg-white/5"}`} style={tab === key ? { background: "var(--gym-primary)" } : {}}>
@@ -459,7 +459,7 @@ export default function StaffPage() {
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
             <input value={search} onChange={e => setSearch(e.target.value)}
               placeholder="Search by name, email or phone..."
-              className="w-full bg-slate-800/60 border border-white/5 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-white/25" />
+              className="w-full bg-slate-800 border border-white/5 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-white/25" />
           </div>
 
           <div className="space-y-2">
@@ -467,7 +467,7 @@ export default function StaffPage() {
               const alreadyIn = todayCheckins.some(a => a.memberId === m.id);
               return (
                 <div key={m.id}
-                  className="flex items-center gap-3 bg-slate-800/50 border border-white/5 rounded-2xl px-4 py-3 hover:border-white/10 transition-all">
+                  className="flex items-center gap-3 bg-slate-800 border border-white/5 rounded-2xl px-4 py-3 hover:border-white/10 transition-all">
                   <Avatar name={m.name} />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-white truncate">{m.name}</p>
@@ -530,7 +530,7 @@ export default function StaffPage() {
           ) : (
             <div className="space-y-2">
               {[...todayCheckins].reverse().map(a => (
-                <div key={a.id} className="flex items-center gap-3 bg-slate-800/50 border border-white/5 rounded-xl px-4 py-3">
+                <div key={a.id} className="flex items-center gap-3 bg-slate-800 border border-white/5 rounded-xl px-4 py-3">
                   <div className="w-8 h-8 bg-emerald-500/10 rounded-lg flex items-center justify-center flex-shrink-0 border border-emerald-500/20">
                     <UserCheck className="w-4 h-4 text-emerald-400" />
                   </div>

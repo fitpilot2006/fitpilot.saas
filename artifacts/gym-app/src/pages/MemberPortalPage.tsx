@@ -93,7 +93,7 @@ export default function MemberPortalPage() {
   return (
     <div className="min-h-screen bg-slate-900">
       {/* Sticky Header */}
-      <div className="sticky top-0 z-20 bg-slate-900/80 backdrop-blur-xl border-b border-white/5">
+      <div className="sticky top-0 z-20 bg-slate-900 lg:bg-slate-900/90 lg:backdrop-blur-xl border-b border-white/5">
         <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             {branding?.logoUrl ? (
@@ -221,7 +221,7 @@ export default function MemberPortalPage() {
                   bg: isExpired ? "bg-red-500/10" : isExpiringSoon ? "bg-amber-500/10" : "bg-emerald-500/10",
                 },
               ].map(({ label, value, icon: Icon, color, bg }) => (
-                <div key={label} className="bg-slate-800/50 border border-white/5 rounded-2xl p-4 text-center">
+                <div key={label} className="bg-slate-800 border border-white/5 rounded-2xl p-4 text-center">
                   <div className={`w-8 h-8 ${bg} rounded-xl mx-auto mb-2 flex items-center justify-center`}>
                     <Icon className={`w-4 h-4 ${color}`} />
                   </div>
@@ -233,7 +233,7 @@ export default function MemberPortalPage() {
 
             {/* Workout Plan */}
             {myPlan && (
-              <div className="bg-slate-800/50 border border-white/5 rounded-2xl p-4">
+              <div className="bg-slate-800 border border-white/5 rounded-2xl p-4">
                 <div className="flex items-center gap-2 mb-3">
                   <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${primary}20` }}>
                     <Dumbbell className="w-3.5 h-3.5" style={{ color: primary }} />
@@ -254,7 +254,7 @@ export default function MemberPortalPage() {
             )}
 
             {/* Recent Attendance */}
-            <div className="bg-slate-800/50 border border-white/5 rounded-2xl p-4">
+            <div className="bg-slate-800 border border-white/5 rounded-2xl p-4">
               <div className="flex items-center gap-2 mb-3">
                 <div className="w-7 h-7 bg-emerald-500/15 rounded-lg flex items-center justify-center">
                   <Activity className="w-3.5 h-3.5 text-emerald-400" />
@@ -282,7 +282,7 @@ export default function MemberPortalPage() {
             </div>
 
             {/* Payment History */}
-            <div className="bg-slate-800/50 border border-white/5 rounded-2xl p-4">
+            <div className="bg-slate-800 border border-white/5 rounded-2xl p-4">
               <div className="flex items-center gap-2 mb-3">
                 <div className="w-7 h-7 bg-blue-500/15 rounded-lg flex items-center justify-center">
                   <CreditCard className="w-3.5 h-3.5 text-blue-400" />

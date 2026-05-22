@@ -209,7 +209,7 @@ export default function MembersPage() {
         </button>
       </div>
 
-      <div className="flex gap-1 bg-slate-800/60 border border-white/5 rounded-xl p-1 w-fit">
+      <div className="flex gap-1 bg-slate-800 border border-white/5 rounded-xl p-1 w-fit">
         {tabs.map(({ key, label }) => (
           <button key={key} onClick={() => setTab(key)}
             className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${tab === key ? "text-white shadow" : "text-slate-400 hover:text-white"}`}
@@ -223,12 +223,12 @@ export default function MembersPage() {
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name, email, or phone..."
-          className="w-full bg-slate-800/60 border border-white/5 rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-white/20 focus:bg-slate-800" />
+          className="w-full bg-slate-800 border border-white/5 rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-white/20 focus:bg-slate-800" />
       </div>
 
-      <div className="bg-slate-800/60 border border-white/5 rounded-2xl overflow-hidden">
+      <div className="bg-slate-800 border border-white/5 rounded-2xl overflow-hidden">
         {isLoading ? (
-          <div className="space-y-px">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-16 bg-slate-800/40 animate-pulse" />)}</div>
+          <div className="space-y-px">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-16 bg-slate-800 animate-pulse" />)}</div>
         ) : filtered.length === 0 ? (
           <div className="py-16 text-center">
             <User className="w-8 h-8 text-slate-700 mx-auto mb-3" />

@@ -144,7 +144,7 @@ export default function AttendancePage() {
 
       {/* Today's Stats */}
       <div className="grid grid-cols-3 gap-3">
-        <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-4 text-center">
+        <div className="bg-slate-800 border border-white/5 rounded-2xl p-4 text-center">
           <div className="w-8 h-8 rounded-full flex items-center justify-center mx-auto mb-2"
             style={{ background: "var(--gym-primary-10)" }}>
             <UserCheck className="w-4 h-4" style={{ color: "var(--gym-primary)" }} />
@@ -152,14 +152,14 @@ export default function AttendancePage() {
           <p className="text-xl font-bold text-white tabular-nums">{todayRecords.length}</p>
           <p className="text-xs text-slate-500 mt-0.5">Today</p>
         </div>
-        <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-4 text-center">
+        <div className="bg-slate-800 border border-white/5 rounded-2xl p-4 text-center">
           <div className="w-8 h-8 bg-blue-500/15 rounded-full flex items-center justify-center mx-auto mb-2">
             <Users className="w-4 h-4 text-blue-400" />
           </div>
           <p className="text-xl font-bold text-white tabular-nums">{records.length}</p>
           <p className="text-xs text-slate-500 mt-0.5">All Time</p>
         </div>
-        <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-4 text-center">
+        <div className="bg-slate-800 border border-white/5 rounded-2xl p-4 text-center">
           <div className="w-8 h-8 bg-emerald-500/15 rounded-full flex items-center justify-center mx-auto mb-2">
             <Clock className="w-4 h-4 text-emerald-400" />
           </div>
@@ -170,7 +170,7 @@ export default function AttendancePage() {
 
       {/* Today's Chips */}
       {todayRecords.length > 0 && (
-        <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-4">
+        <div className="bg-slate-800 border border-white/5 rounded-2xl p-4">
           <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Today's Check-ins</h2>
           <div className="flex flex-wrap gap-2">
             {todayRecords.map(r => (
@@ -188,11 +188,11 @@ export default function AttendancePage() {
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by member name..."
-          className="w-full bg-slate-800/60 border border-white/5 rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-white/20" />
+          className="w-full bg-slate-800 border border-white/5 rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-white/20" />
       </div>
 
       {/* Records Table */}
-      <div className="bg-slate-800/60 border border-white/5 rounded-2xl overflow-hidden">
+      <div className="bg-slate-800 border border-white/5 rounded-2xl overflow-hidden">
         {isLoading ? (
           <div className="p-4 space-y-2">
             {Array.from({ length: 6 }).map((_, i) => (

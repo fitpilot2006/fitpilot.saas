@@ -42,7 +42,7 @@ function StatCard({ icon: Icon, label, value, sub, color = "orange", trend }: {
 }) {
   const c = COLOR_MAP[color];
   return (
-    <div className={`relative bg-slate-800/50 backdrop-blur border ${c.border} rounded-2xl p-5 hover:border-opacity-60 transition-all duration-200 group overflow-hidden hover:-translate-y-0.5`}>
+    <div className={`relative bg-slate-800 border ${c.border} rounded-2xl p-5 transition-all duration-200 group overflow-hidden`}>
       <div className="absolute inset-x-0 -top-px h-px opacity-50"
         style={{ background: `linear-gradient(90deg, transparent, ${c.glow}80, transparent)` }} />
       <div className="absolute -bottom-4 -right-4 w-16 h-16 rounded-full opacity-5 group-hover:opacity-10 transition-opacity"
@@ -155,12 +155,12 @@ export default function DashboardPage() {
       <div className="space-y-6">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="bg-slate-800/40 border border-white/5 rounded-2xl h-28 animate-pulse" />
+            <div key={i} className="bg-slate-800 border border-white/5 rounded-2xl h-28 animate-pulse" />
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="bg-slate-800/40 border border-white/5 rounded-2xl h-64 animate-pulse" />
-          <div className="bg-slate-800/40 border border-white/5 rounded-2xl h-64 animate-pulse" />
+          <div className="bg-slate-800 border border-white/5 rounded-2xl h-64 animate-pulse" />
+          <div className="bg-slate-800 border border-white/5 rounded-2xl h-64 animate-pulse" />
         </div>
       </div>
     );
@@ -271,8 +271,8 @@ export default function DashboardPage() {
           const c = COLOR_MAP[color];
           return (
             <Link key={href} href={href}>
-              <div className={`flex items-center gap-3 ${c.bg} hover:opacity-90 border ${c.border} hover:border-opacity-60 rounded-2xl p-4 cursor-pointer transition-all group hover:-translate-y-0.5 active:scale-[0.98]`}>
-                <div className={`w-9 h-9 bg-black/20 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform`}>
+              <div className={`flex items-center gap-3 ${c.bg} border ${c.border} rounded-2xl p-4 cursor-pointer transition-colors active:scale-[0.98] active:opacity-80`}>
+                <div className={`w-9 h-9 bg-black/20 rounded-xl flex items-center justify-center flex-shrink-0`}>
                   <Icon className={`w-4.5 h-4.5 ${c.text}`} />
                 </div>
                 <div className="min-w-0">
@@ -288,35 +288,37 @@ export default function DashboardPage() {
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Attendance Chart */}
-        <div className="bg-slate-800/50 border border-white/5 rounded-2xl p-5">
+        <div className="bg-slate-800 border border-white/5 rounded-2xl p-5 min-w-0">
           <div className="flex items-center justify-between mb-5">
-            <div>
+            <div className="min-w-0 flex-1">
               <h2 className="text-sm font-semibold text-white">Attendance — Last 7 Days</h2>
               <p className="text-xs text-slate-500 mt-0.5">Daily check-in count</p>
             </div>
-            <div className="p-2 rounded-xl" style={{ background: "var(--gym-primary-10)" }}>
+            <div className="p-2 rounded-xl flex-shrink-0" style={{ background: "var(--gym-primary-10)" }}>
               <Activity className="w-4 h-4" style={{ color: "var(--gym-primary)" }} />
             </div>
           </div>
           {chartAttendance.length > 0 ? (
-            <ResponsiveContainer width="100%" height={180}>
-              <AreaChart data={chartAttendance} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="attendGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor={primary} stopOpacity={0.3} />
-                    <stop offset="95%" stopColor={primary} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#ffffff06" />
-                <XAxis dataKey="name" tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
-                <Tooltip content={<CustomTooltip />} />
-                <Area type="monotone" dataKey="value" stroke={primary} strokeWidth={2.5}
-                  fill="url(#attendGrad)"
-                  dot={{ fill: primary, r: 3.5, strokeWidth: 0 }}
-                  activeDot={{ r: 6, fill: primary, strokeWidth: 2, stroke: "#0f172a" }} />
-              </AreaChart>
-            </ResponsiveContainer>
+            <div className="chart-wrap" style={{ height: 180 }}>
+              <ResponsiveContainer width="100%" height={180}>
+                <AreaChart data={chartAttendance} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="attendGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={primary} stopOpacity={0.3} />
+                      <stop offset="95%" stopColor={primary} stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#ffffff06" />
+                  <XAxis dataKey="name" tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Area type="monotone" dataKey="value" stroke={primary} strokeWidth={2.5}
+                    fill="url(#attendGrad)"
+                    dot={{ fill: primary, r: 3.5, strokeWidth: 0 }}
+                    activeDot={{ r: 6, fill: primary, strokeWidth: 2, stroke: "#0f172a" }} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
           ) : (
             <div className="h-[180px] flex flex-col items-center justify-center gap-2 text-slate-600">
               <Activity className="w-8 h-8 text-slate-700" />
@@ -326,32 +328,34 @@ export default function DashboardPage() {
         </div>
 
         {/* Revenue Chart */}
-        <div className="bg-slate-800/50 border border-white/5 rounded-2xl p-5">
+        <div className="bg-slate-800 border border-white/5 rounded-2xl p-5 min-w-0">
           <div className="flex items-center justify-between mb-5">
-            <div>
+            <div className="min-w-0 flex-1">
               <h2 className="text-sm font-semibold text-white">Revenue — Last 6 Months</h2>
               <p className="text-xs text-slate-500 mt-0.5">All payments this month</p>
             </div>
-            <div className="p-2 bg-violet-500/10 rounded-xl">
+            <div className="p-2 bg-violet-500/10 rounded-xl flex-shrink-0">
               <TrendingUp className="w-4 h-4 text-violet-400" />
             </div>
           </div>
           {chartRevenue.length > 0 ? (
-            <ResponsiveContainer width="100%" height={180}>
-              <BarChart data={chartRevenue} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.95} />
-                    <stop offset="100%" stopColor="#6d28d9" stopOpacity={0.65} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#ffffff06" />
-                <XAxis dataKey="name" tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} />
-                <Tooltip content={<CustomTooltip />} />
-                <Bar dataKey="value" fill="url(#revGrad)" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="chart-wrap" style={{ height: 180 }}>
+              <ResponsiveContainer width="100%" height={180}>
+                <BarChart data={chartRevenue} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.95} />
+                      <stop offset="100%" stopColor="#6d28d9" stopOpacity={0.65} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#ffffff06" />
+                  <XAxis dataKey="name" tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Bar dataKey="value" fill="url(#revGrad)" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           ) : (
             <div className="h-[180px] flex flex-col items-center justify-center gap-2 text-slate-600">
               <TrendingUp className="w-8 h-8 text-slate-700" />
@@ -364,7 +368,7 @@ export default function DashboardPage() {
       {/* Bottom Row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Expiring Memberships */}
-        <div className="bg-slate-800/50 border border-white/5 rounded-2xl p-5">
+        <div className="bg-slate-800 border border-white/5 rounded-2xl p-5">
           <div className="flex items-center gap-2 mb-4">
             <div className="p-1.5 bg-amber-500/10 rounded-lg">
               <AlertTriangle className="w-4 h-4 text-amber-400" />
@@ -411,7 +415,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Membership Breakdown */}
-        <div className="bg-slate-800/50 border border-white/5 rounded-2xl p-5">
+        <div className="bg-slate-800 border border-white/5 rounded-2xl p-5">
           <h2 className="text-sm font-semibold text-white mb-5">Membership Breakdown</h2>
           <div className="space-y-4">
             {[
@@ -443,7 +447,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Recent Activity */}
-        <div className="bg-slate-800/50 border border-white/5 rounded-2xl p-5">
+        <div className="bg-slate-800 border border-white/5 rounded-2xl p-5">
           <div className="flex items-center gap-2 mb-4">
             <div className="p-1.5 bg-blue-500/10 rounded-lg">
               <Clock className="w-4 h-4 text-blue-400" />

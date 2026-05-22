@@ -50,7 +50,7 @@ export default function PlatformAdminLoginPage() {
           </div>
         </div>
 
-        <div className="bg-white/5 backdrop-blur-2xl rounded-2xl p-8 border border-white/10 shadow-2xl">
+        <div className="bg-slate-800 rounded-2xl p-8 border border-white/10 shadow-2xl">
           {error && (
             <div className="bg-red-500/10 border border-red-500/25 rounded-xl px-4 py-3 mb-5 text-red-400 text-sm flex items-center gap-2">
               <span className="w-1.5 h-1.5 bg-red-400 rounded-full flex-shrink-0" />

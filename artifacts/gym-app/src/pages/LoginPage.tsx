@@ -67,7 +67,7 @@ export default function LoginPage() {
             </div>
 
             <button onClick={() => setMode("owner-login")}
-              className="w-full flex items-center gap-4 bg-white/5 hover:bg-white/8 border border-white/10 hover:border-red-500/40 rounded-2xl p-5 transition-all group text-left backdrop-blur-sm">
+              className="w-full flex items-center gap-4 bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-red-500/40 rounded-2xl p-5 transition-all group text-left">
               <div className="w-12 h-12 bg-red-500/15 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:bg-red-500/25 transition-colors">
                 <Building2 className="w-6 h-6 text-red-400" />
               </div>
@@ -79,7 +79,7 @@ export default function LoginPage() {
             </button>
 
             <button onClick={() => setMode("member-login")}
-              className="w-full flex items-center gap-4 bg-white/5 hover:bg-white/8 border border-white/10 hover:border-violet-500/40 rounded-2xl p-5 transition-all group text-left backdrop-blur-sm">
+              className="w-full flex items-center gap-4 bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-violet-500/40 rounded-2xl p-5 transition-all group text-left">
               <div className="w-12 h-12 bg-violet-500/15 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:bg-violet-500/25 transition-colors">
                 <User className="w-6 h-6 text-violet-400" />
               </div>
@@ -101,7 +101,7 @@ export default function LoginPage() {
 
         {/* OWNER LOGIN */}
         {mode === "owner-login" && (
-          <div className="bg-white/5 backdrop-blur-2xl rounded-2xl p-8 border border-white/10 shadow-2xl">
+          <div className="bg-slate-800 rounded-2xl p-8 border border-white/10 shadow-2xl">
             <div className="flex items-center gap-3 mb-7">
               <button onClick={() => { setMode("choose"); setError(""); }}
                 className="text-white/30 hover:text-white transition-colors p-1.5 hover:bg-white/5 rounded-lg">
@@ -148,7 +148,7 @@ export default function LoginPage() {
 
         {/* MEMBER LOGIN */}
         {mode === "member-login" && (
-          <div className="bg-white/5 backdrop-blur-2xl rounded-2xl p-8 border border-white/10 shadow-2xl">
+          <div className="bg-slate-800 rounded-2xl p-8 border border-white/10 shadow-2xl">
             <div className="flex items-center gap-3 mb-7">
               <button onClick={() => { setMode("choose"); setError(""); }}
                 className="text-white/30 hover:text-white transition-colors p-1.5 hover:bg-white/5 rounded-lg">
@@ -210,7 +210,7 @@ export default function LoginPage() {
             </div>
 
             <Link href="/signup/gym">
-              <div className="w-full flex items-center gap-4 bg-white/5 hover:bg-white/8 border border-white/10 hover:border-red-500/40 rounded-2xl p-5 transition-all group cursor-pointer backdrop-blur-sm">
+              <div className="w-full flex items-center gap-4 bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-red-500/40 rounded-2xl p-5 transition-all group cursor-pointer">
                 <div className="w-12 h-12 bg-red-500/15 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:bg-red-500/25 transition-colors">
                   <Building2 className="w-6 h-6 text-red-400" />
                 </div>
@@ -223,7 +223,7 @@ export default function LoginPage() {
             </Link>
 
             <Link href="/signup/member">
-              <div className="w-full flex items-center gap-4 bg-white/5 hover:bg-white/8 border border-white/10 hover:border-violet-500/40 rounded-2xl p-5 transition-all group cursor-pointer backdrop-blur-sm">
+              <div className="w-full flex items-center gap-4 bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-violet-500/40 rounded-2xl p-5 transition-all group cursor-pointer">
                 <div className="w-12 h-12 bg-violet-500/15 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:bg-violet-500/25 transition-colors">
                   <User className="w-6 h-6 text-violet-400" />
                 </div>

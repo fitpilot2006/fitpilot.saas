@@ -20,10 +20,14 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
+/* Hard overflow lock — prevents horizontal scroll glitch on mobile */
 html {
   overflow-x: hidden;
+  max-width: 100%;
+  scrollbar-gutter: stable;
   scroll-behavior: smooth;
 }
 
@@ -33,9 +37,43 @@ body {
   background-color: #0a0a0f;
   color: #f1f5f9;
   overflow-x: hidden;
+  max-width: 100%;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+#root {
+  overflow-x: hidden;
+  max-width: 100%;
+  min-height: 100svh;
+}
+
+/* =====================================================
+   MOBILE RENDERING FIX — Samsung Android / Chrome
+   backdrop-filter causes GPU white blocks, static
+   lines and compositor failures on mobile WebView.
+   Remove ALL backdrop-filter on screens < 1024px.
+   ===================================================== */
+@media (max-width: 1023px) {
+  *,
+  *::before,
+  *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    will-change: auto !important;
+  }
+}
+
+/* Disable hover-triggered transforms on touch — they repaint on every tap */
+@media (hover: none) and (pointer: coarse) {
+  .hover\:-translate-y-0\.5:hover,
+  .group:hover .group-hover\:scale-110,
+  .group:hover .group-hover\:-translate-y-0\.5,
+  [class*="hover:scale-"]:hover,
+  [class*="hover:-translate"]:hover {
+    transform: none !important;
+  }
 }
 
 /* Premium dark scrollbar */
@@ -93,12 +131,12 @@ body {
   box-shadow: 0 4px 6px rgba(0,0,0,0.5), 0 10px 40px rgba(0,0,0,0.3);
 }
 
-/* Premium glass card */
-.glass-card {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+/* Chart overflow containment — prevents recharts from breaking mobile layout */
+.chart-wrap {
+  width: 100%;
+  overflow: hidden;
+  position: relative;
+  contain: layout style;
 }
 
 img {
@@ -108,18 +146,4 @@ img {
 
 input, textarea, select {
   font-family: inherit;
-}
-
-/* Better button press feel */
-button:active {
-  transform: scale(0.97);
-}
-
-button:disabled:active {
-  transform: none;
-}
-
-/* Prevent layout shift from scrollbar appearing */
-html {
-  scrollbar-gutter: stable;
 }

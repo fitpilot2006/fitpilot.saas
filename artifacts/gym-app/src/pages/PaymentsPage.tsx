@@ -147,21 +147,21 @@ export default function PaymentsPage() {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-3 gap-3">
-        <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-4">
+        <div className="bg-slate-800 border border-white/5 rounded-2xl p-4">
           <div className="flex items-center gap-2 mb-2">
             <div className="p-1.5 bg-emerald-500/15 rounded-lg"><CheckCircle className="w-3.5 h-3.5 text-emerald-400" /></div>
             <p className="text-xs text-slate-400">Collected</p>
           </div>
           <p className="text-xl font-bold text-emerald-400 tabular-nums">${totalPaid.toLocaleString()}</p>
         </div>
-        <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-4">
+        <div className="bg-slate-800 border border-white/5 rounded-2xl p-4">
           <div className="flex items-center gap-2 mb-2">
             <div className="p-1.5 bg-amber-500/15 rounded-lg"><Clock className="w-3.5 h-3.5 text-amber-400" /></div>
             <p className="text-xs text-slate-400">Pending</p>
           </div>
           <p className="text-xl font-bold text-amber-400 tabular-nums">${totalPending.toLocaleString()}</p>
         </div>
-        <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-4">
+        <div className="bg-slate-800 border border-white/5 rounded-2xl p-4">
           <div className="flex items-center gap-2 mb-2">
             <div className="p-1.5 bg-red-500/15 rounded-lg"><AlertCircle className="w-3.5 h-3.5 text-red-400" /></div>
             <p className="text-xs text-slate-400">Overdue</p>
@@ -172,7 +172,7 @@ export default function PaymentsPage() {
 
       {/* Revenue Chart */}
       {monthlyData.length > 0 && (
-        <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-5">
+        <div className="bg-slate-800 border border-white/5 rounded-2xl p-5">
           <div className="flex items-center gap-2 mb-4">
             <TrendingUp className="w-4 h-4 text-violet-400" />
             <h2 className="text-sm font-semibold text-white">Revenue Collected</h2>
@@ -191,7 +191,7 @@ export default function PaymentsPage() {
 
       {/* Filters */}
       <div className="flex gap-3 flex-wrap items-center">
-        <div className="flex gap-1 bg-slate-800/60 border border-white/5 rounded-xl p-1">
+        <div className="flex gap-1 bg-slate-800 border border-white/5 rounded-xl p-1">
           {FILTER_TABS.map(({ value, label, count }) => (
             <button key={value} onClick={() => setStatusFilter(value)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${statusFilter === value ? "text-white" : "text-slate-400 hover:text-white"}`}
@@ -204,12 +204,12 @@ export default function PaymentsPage() {
         <div className="relative flex-1 min-w-[180px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search payments..."
-            className="w-full bg-slate-800/60 border border-white/5 rounded-xl pl-9 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-white/30" />
+            className="w-full bg-slate-800 border border-white/5 rounded-xl pl-9 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-white/30" />
         </div>
       </div>
 
       {/* Table */}
-      <div className="bg-slate-800/60 border border-white/5 rounded-2xl overflow-hidden">
+      <div className="bg-slate-800 border border-white/5 rounded-2xl overflow-hidden">
         {isLoading ? (
           <div className="p-4 space-y-2">
             {Array.from({ length: 6 }).map((_, i) => (

@@ -57,7 +57,7 @@ export default function SignupMemberPage() {
           </div>
         </div>
 
-        <div className="relative bg-white/[0.03] border border-white/8 rounded-3xl p-8 shadow-2xl backdrop-blur-sm">
+        <div className="relative bg-slate-800 border border-white/8 rounded-3xl p-8 shadow-2xl">
           {/* Header */}
           <div className="mb-6">
             <h2 className="text-xl font-bold text-white">Join your gym</h2>
