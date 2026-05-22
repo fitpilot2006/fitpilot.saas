@@ -91,7 +91,7 @@ export default function MemberPortalPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-900">
+    <div className="min-h-screen bg-slate-900 fade-up">
       {/* Sticky Header */}
       <div className="sticky top-0 z-20 bg-slate-900 lg:bg-slate-900/90 lg:backdrop-blur-xl border-b border-white/5">
         <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">

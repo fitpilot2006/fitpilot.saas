@@ -84,7 +84,7 @@ export default function WorkoutPlansPage() {
   const mutError = (createMutation.error || updateMutation.error) as Error | null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 fade-up">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Workout Plans</h1>

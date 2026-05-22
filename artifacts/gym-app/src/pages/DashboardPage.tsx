@@ -152,15 +152,24 @@ export default function DashboardPage() {
 
   if (statsLoading) {
     return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="space-y-5">
+        <div className="flex items-center justify-between gap-4">
+          <div className="skeleton h-8 w-48 rounded-xl" />
+          <div className="skeleton h-8 w-20 rounded-xl" />
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="bg-slate-800 border border-white/5 rounded-2xl h-28 animate-pulse" />
+            <div key={i} className="skeleton h-28 rounded-2xl" />
+          ))}
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="skeleton h-16 rounded-2xl" />
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="bg-slate-800 border border-white/5 rounded-2xl h-64 animate-pulse" />
-          <div className="bg-slate-800 border border-white/5 rounded-2xl h-64 animate-pulse" />
+          <div className="skeleton h-64 rounded-2xl" />
+          <div className="skeleton h-64 rounded-2xl" />
         </div>
       </div>
     );
@@ -187,7 +196,7 @@ export default function DashboardPage() {
   const primary = branding?.primaryColor ?? "#dc2626";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 fade-up">
       {/* Header */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
@@ -313,7 +322,7 @@ export default function DashboardPage() {
                   <YAxis tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
                   <Tooltip content={<CustomTooltip />} />
                   <Area type="monotone" dataKey="value" stroke={primary} strokeWidth={2.5}
-                    fill="url(#attendGrad)"
+                    fill="url(#attendGrad)" isAnimationActive={false}
                     dot={{ fill: primary, r: 3.5, strokeWidth: 0 }}
                     activeDot={{ r: 6, fill: primary, strokeWidth: 2, stroke: "#0f172a" }} />
                 </AreaChart>
@@ -352,7 +361,7 @@ export default function DashboardPage() {
                   <XAxis dataKey="name" tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} />
                   <Tooltip content={<CustomTooltip />} />
-                  <Bar dataKey="value" fill="url(#revGrad)" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="value" fill="url(#revGrad)" radius={[6, 6, 0, 0]} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
