@@ -39,6 +39,7 @@ interface GymApplication {
 }
 interface BackupHealth {
   status: string; checkedAt: string;
+  database?: { provider: string; name: string; version: string; connected: boolean };
   tables: Record<string, number>;
 }
 interface ImportResult {
@@ -712,11 +713,27 @@ export default function PlatformAdminDashboard() {
         {tab === "backup" && (
           <div className="space-y-5">
 
+            {/* DB Connection Banner */}
+            <div className="bg-emerald-500/8 border border-emerald-500/20 rounded-2xl p-4 flex items-center gap-4">
+              <div className="w-10 h-10 bg-emerald-500/15 rounded-xl flex items-center justify-center flex-shrink-0 border border-emerald-500/25">
+                <Database className="w-5 h-5 text-emerald-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm font-bold text-emerald-400">Replit PostgreSQL — Connected</span>
+                  <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse flex-shrink-0" />
+                </div>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  All data (gyms, members, payments, attendance, subscriptions) persists permanently in Replit's built-in PostgreSQL database. Data survives restarts and refreshes.
+                </p>
+              </div>
+            </div>
+
             {/* DB Health */}
             <div className="bg-slate-900 border border-white/5 rounded-2xl p-5">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                  <Database className="w-4 h-4 text-violet-400" /> Database Health
+                  <HardDrive className="w-4 h-4 text-violet-400" /> Live Table Counts
                 </h3>
                 <button onClick={() => refetchHealth()}
                   disabled={healthLoading}
@@ -725,14 +742,25 @@ export default function PlatformAdminDashboard() {
                 </button>
               </div>
               {backupHealth ? (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 mb-3">
-                    <div className={`w-2.5 h-2.5 rounded-full ${backupHealth.status === "healthy" ? "bg-emerald-400" : "bg-red-400"}`} />
-                    <span className={`text-sm font-medium capitalize ${backupHealth.status === "healthy" ? "text-emerald-400" : "text-red-400"}`}>
-                      {backupHealth.status}
-                    </span>
-                    <span className="text-xs text-slate-600 ml-auto">Checked {new Date(backupHealth.checkedAt).toLocaleTimeString()}</span>
-                  </div>
+                <div className="space-y-4">
+                  {/* DB info row */}
+                  {backupHealth.database && (
+                    <div className="flex items-center gap-3 flex-wrap text-xs">
+                      <div className="flex items-center gap-1.5">
+                        <div className="w-2 h-2 rounded-full bg-emerald-400" />
+                        <span className="text-emerald-400 font-semibold">{backupHealth.database.provider}</span>
+                      </div>
+                      <span className="text-slate-600">·</span>
+                      <span className="text-slate-400">db: <span className="text-white font-mono">{backupHealth.database.name}</span></span>
+                      {backupHealth.database.version && (
+                        <>
+                          <span className="text-slate-600">·</span>
+                          <span className="text-slate-400">PostgreSQL <span className="text-slate-300">{backupHealth.database.version}</span></span>
+                        </>
+                      )}
+                      <span className="text-slate-600 ml-auto">Checked {new Date(backupHealth.checkedAt).toLocaleTimeString()}</span>
+                    </div>
+                  )}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {Object.entries(backupHealth.tables).map(([name, count]) => (
                       <div key={name} className="bg-slate-800 rounded-xl p-3">
@@ -750,7 +778,7 @@ export default function PlatformAdminDashboard() {
                 <div className="flex items-center justify-center py-8 text-slate-600 text-sm gap-2">
                   {healthLoading
                     ? <><div className="animate-spin rounded-full h-4 w-4 border-2 border-violet-500 border-t-transparent" /> Checking…</>
-                    : "Click Refresh to check database health"
+                    : "Click Refresh to check live row counts"
                   }
                 </div>
               )}

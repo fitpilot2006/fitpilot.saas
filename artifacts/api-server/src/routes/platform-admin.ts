@@ -281,7 +281,7 @@ router.patch("/gyms/:id/credentials", async (req, res) => {
 
 router.get("/backup/health", async (_req, res) => {
   try {
-    const [gyms, members, payments, attendance, subscriptions, codes, users, applications] = await Promise.all([
+    const [gyms, members, payments, attendance, subscriptions, codes, users, applications, dbInfo] = await Promise.all([
       db.query.gymsTable.findMany(),
       db.query.membersTable.findMany(),
       db.query.paymentsTable.findMany(),
@@ -290,10 +290,20 @@ router.get("/backup/health", async (_req, res) => {
       db.query.accessCodesTable.findMany(),
       db.query.gymUsersTable.findMany(),
       db.query.gymApplicationsTable.findMany(),
+      db.execute<{ current_database: string; pg_version: string }>(
+        "SELECT current_database(), split_part(version(), ' ', 2) AS pg_version"
+      ),
     ]);
+    const dbRow = (dbInfo as any).rows?.[0] ?? {};
     res.json({
       status: "healthy",
       checkedAt: new Date().toISOString(),
+      database: {
+        provider: "Replit PostgreSQL",
+        name: dbRow.current_database ?? "gymflow",
+        version: dbRow.pg_version ?? "",
+        connected: true,
+      },
       tables: {
         gyms: gyms.length,
         members: members.length,

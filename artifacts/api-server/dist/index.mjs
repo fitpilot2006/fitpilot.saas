@@ -1363,7 +1363,7 @@ router8.patch("/gyms/:id/credentials", async (req, res) => {
 });
 router8.get("/backup/health", async (_req, res) => {
   try {
-    const [gyms, members, payments, attendance, subscriptions, codes, users, applications] = await Promise.all([
+    const [gyms, members, payments, attendance, subscriptions, codes, users, applications, dbInfo] = await Promise.all([
       db8.query.gymsTable.findMany(),
       db8.query.membersTable.findMany(),
       db8.query.paymentsTable.findMany(),
@@ -1371,11 +1371,21 @@ router8.get("/backup/health", async (_req, res) => {
       db8.query.gymSubscriptionsTable.findMany(),
       db8.query.accessCodesTable.findMany(),
       db8.query.gymUsersTable.findMany(),
-      db8.query.gymApplicationsTable.findMany()
+      db8.query.gymApplicationsTable.findMany(),
+      db8.execute(
+        "SELECT current_database(), split_part(version(), ' ', 2) AS pg_version"
+      )
     ]);
+    const dbRow = dbInfo.rows?.[0] ?? {};
     res.json({
       status: "healthy",
       checkedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      database: {
+        provider: "Replit PostgreSQL",
+        name: dbRow.current_database ?? "gymflow",
+        version: dbRow.pg_version ?? "",
+        connected: true
+      },
       tables: {
         gyms: gyms.length,
         members: members.length,
