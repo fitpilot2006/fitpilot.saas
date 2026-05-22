@@ -42,7 +42,7 @@ router.post("/", async (req, res) => {
 
     const { membersTable } = await import("@workspace/db");
     const member = await db.query.membersTable.findFirst({
-      where: and(eq(membersTable.id, memberId), eq(paymentsTable.gymId, gymId)),
+      where: and(eq(membersTable.id, Number(memberId)), eq(membersTable.gymId, gymId)),
     });
 
     const memberName = member?.name ?? "Unknown";

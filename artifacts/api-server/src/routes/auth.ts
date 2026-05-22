@@ -156,8 +156,9 @@ router.post("/signup/member", async (req, res) => {
     const email = sanitizeEmail(req.body?.email);
     const passwordRaw = req.body?.password;
     const joinCode = sanitizeString(req.body?.joinCode, 20);
+    const phone = sanitizeString(req.body?.phone, 30);
 
-    if (!name || !email || !joinCode) {
+    if (!name || !email || !joinCode || !phone) {
       res.status(400).json({ error: "All fields required" });
       return;
     }
@@ -196,7 +197,7 @@ router.post("/signup/member", async (req, res) => {
     const expiryStr = expiry.toISOString().split("T")[0];
 
     const { membersTable } = await import("@workspace/db");
-    await db.insert(membersTable).values({ gymId: gym.id, name, email, phone: "", membershipType: "basic", membershipExpiry: expiryStr });
+    await db.insert(membersTable).values({ gymId: gym.id, name, email, phone: phone || "", membershipType: "basic", membershipExpiry: expiryStr });
 
     const token = signGymToken({ userId: user.id, gymId: gym.id, email: user.email, role: user.role });
     res.status(201).json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, gymId: gym.id } });

@@ -101,6 +101,8 @@ export default function PlatformAdminDashboard() {
   // Confirmation dialogs
   const [deleteCodeConfirm, setDeleteCodeConfirm] = useState<AccessCode | null>(null);
   const [toggleGymConfirm, setToggleGymConfirm] = useState<{ gym: Gym; newStatus: string } | null>(null);
+  const [deleteGymConfirm, setDeleteGymConfirm] = useState<Gym | null>(null);
+  const [deleteGymNameInput, setDeleteGymNameInput] = useState("");
 
   // Backup state
   const [exportLoading, setExportLoading] = useState<string | null>(null);
@@ -185,6 +187,17 @@ export default function PlatformAdminDashboard() {
       setAuth(data.token, data.user);
       setImpersonating(data.gymName);
       window.location.href = "/dashboard";
+    },
+  });
+
+  const deleteGymMutation = useMutation({
+    mutationFn: (id: number) => api.delete<{ success: boolean; gymName: string }>(`/platform-admin/gyms/${id}`, true),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["pa-gyms"] });
+      qc.invalidateQueries({ queryKey: ["pa-stats"] });
+      qc.invalidateQueries({ queryKey: ["pa-subscriptions"] });
+      setDeleteGymConfirm(null);
+      setDeleteGymNameInput("");
     },
   });
 
@@ -482,6 +495,12 @@ export default function PlatformAdminDashboard() {
                                 title={g.status === "active" ? "Suspend" : "Activate"}
                                 className={`p-1.5 rounded-lg transition-all ${g.status === "active" ? "text-slate-500 hover:text-red-400 hover:bg-red-500/10" : "text-slate-500 hover:text-emerald-400 hover:bg-emerald-500/10"}`}>
                                 {g.status === "active" ? <Ban className="w-3.5 h-3.5" /> : <CheckCircle className="w-3.5 h-3.5" />}
+                              </button>
+                              <button
+                                onClick={() => { setDeleteGymConfirm(g); setDeleteGymNameInput(""); }}
+                                title="Delete gym permanently"
+                                className="p-1.5 text-slate-600 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-all">
+                                <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             </div>
                           </td>
@@ -1083,6 +1102,69 @@ export default function PlatformAdminDashboard() {
                 <button onClick={() => deleteCodeMutation.mutate(deleteCodeConfirm.id)} disabled={deleteCodeMutation.isPending}
                   className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-xl py-2.5 text-sm font-semibold transition-all">
                   {deleteCodeMutation.isPending ? "Deleting..." : "Delete"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Delete Gym */}
+      {deleteGymConfirm && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-slate-900 border border-red-500/30 rounded-2xl w-full max-w-sm shadow-2xl">
+            <div className="p-6 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 bg-red-500/15 rounded-full flex items-center justify-center border border-red-500/30 flex-shrink-0">
+                  <Trash2 className="w-6 h-6 text-red-400" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-white text-base">Delete Gym Permanently</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">This cannot be undone</p>
+                </div>
+              </div>
+
+              <div className="bg-red-500/8 border border-red-500/20 rounded-xl p-3 text-xs text-red-400 space-y-1">
+                <p className="font-semibold">This will permanently delete:</p>
+                <ul className="list-disc list-inside space-y-0.5 text-red-400/80">
+                  <li>All members ({deleteGymConfirm.memberCount})</li>
+                  <li>All payments & attendance records</li>
+                  <li>All workout plans & subscriptions</li>
+                  <li>All staff accounts & gym settings</li>
+                </ul>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1.5">
+                  Type <span className="font-mono font-bold text-white">{deleteGymConfirm.name}</span> to confirm
+                </label>
+                <input
+                  type="text"
+                  value={deleteGymNameInput}
+                  onChange={e => setDeleteGymNameInput(e.target.value)}
+                  placeholder={deleteGymConfirm.name}
+                  className="w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-red-500/50"
+                  autoFocus
+                />
+              </div>
+
+              {deleteGymMutation.error && (
+                <div className="bg-red-500/10 border border-red-500/25 rounded-xl px-4 py-3 text-red-400 text-sm">
+                  {(deleteGymMutation.error as Error).message}
+                </div>
+              )}
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => { setDeleteGymConfirm(null); setDeleteGymNameInput(""); }}
+                  className="flex-1 bg-white/5 hover:bg-white/10 text-white rounded-xl py-2.5 text-sm transition-all">
+                  Cancel
+                </button>
+                <button
+                  onClick={() => deleteGymMutation.mutate(deleteGymConfirm.id)}
+                  disabled={deleteGymNameInput !== deleteGymConfirm.name || deleteGymMutation.isPending}
+                  className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl py-2.5 text-sm font-semibold transition-all">
+                  {deleteGymMutation.isPending ? "Deleting..." : "Delete Forever"}
                 </button>
               </div>
             </div>

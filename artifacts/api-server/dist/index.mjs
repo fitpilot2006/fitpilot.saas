@@ -173,7 +173,8 @@ router.post("/signup/member", async (req, res) => {
     const email = sanitizeEmail(req.body?.email);
     const passwordRaw = req.body?.password;
     const joinCode = sanitizeString(req.body?.joinCode, 20);
-    if (!name || !email || !joinCode) {
+    const phone = sanitizeString(req.body?.phone, 30);
+    if (!name || !email || !joinCode || !phone) {
       res.status(400).json({ error: "All fields required" });
       return;
     }
@@ -205,7 +206,7 @@ router.post("/signup/member", async (req, res) => {
     expiry.setMonth(expiry.getMonth() + 1);
     const expiryStr = expiry.toISOString().split("T")[0];
     const { membersTable: membersTable5 } = await import("@workspace/db");
-    await db.insert(membersTable5).values({ gymId: gym.id, name, email, phone: "", membershipType: "basic", membershipExpiry: expiryStr });
+    await db.insert(membersTable5).values({ gymId: gym.id, name, email, phone: phone || "", membershipType: "basic", membershipExpiry: expiryStr });
     const token = signGymToken({ userId: user.id, gymId: gym.id, email: user.email, role: user.role });
     res.status(201).json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, gymId: gym.id } });
   } catch (err) {
@@ -575,7 +576,7 @@ router4.post("/", async (req, res) => {
     }
     const { membersTable: membersTable5 } = await import("@workspace/db");
     const member = await db4.query.membersTable.findFirst({
-      where: and4(eq4(membersTable5.id, memberId), eq4(paymentsTable.gymId, gymId))
+      where: and4(eq4(membersTable5.id, Number(memberId)), eq4(membersTable5.gymId, gymId))
     });
     const memberName = member?.name ?? "Unknown";
     const [payment] = await db4.insert(paymentsTable).values({
@@ -1013,7 +1014,10 @@ import {
   gymApplicationsTable,
   gymUsersTable as gymUsersTable2,
   paymentsTable as paymentsTable3,
-  attendanceTable as attendanceTable3
+  attendanceTable as attendanceTable3,
+  workoutPlansTable as workoutPlansTable3,
+  brandingTable as brandingTable2,
+  notificationSettingsTable
 } from "@workspace/db";
 import { eq as eq8 } from "drizzle-orm";
 init_jwt();
@@ -1309,6 +1313,30 @@ router8.post("/impersonate/:gymId", async (req, res) => {
     res.status(500).json({ error: msg });
   }
 });
+router8.delete("/gyms/:id", async (req, res) => {
+  try {
+    const gymId = Number(req.params.id);
+    const gym = await db8.query.gymsTable.findFirst({ where: eq8(gymsTable4.id, gymId) });
+    if (!gym) {
+      res.status(404).json({ error: "Gym not found" });
+      return;
+    }
+    await db8.delete(attendanceTable3).where(eq8(attendanceTable3.gymId, gymId));
+    await db8.delete(paymentsTable3).where(eq8(paymentsTable3.gymId, gymId));
+    await db8.delete(workoutPlansTable3).where(eq8(workoutPlansTable3.gymId, gymId));
+    await db8.delete(membersTable4).where(eq8(membersTable4.gymId, gymId));
+    await db8.delete(gymSubscriptionsTable).where(eq8(gymSubscriptionsTable.gymId, gymId));
+    await db8.delete(gymUsersTable2).where(eq8(gymUsersTable2.gymId, gymId));
+    await db8.delete(brandingTable2).where(eq8(brandingTable2.gymId, gymId));
+    await db8.delete(notificationSettingsTable).where(eq8(notificationSettingsTable.gymId, gymId));
+    await db8.delete(gymsTable4).where(eq8(gymsTable4.id, gymId));
+    res.json({ success: true, deletedGymId: gymId, gymName: gym.name });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[delete gym]", msg);
+    res.status(500).json({ error: msg });
+  }
+});
 router8.patch("/gyms/:id/credentials", async (req, res) => {
   try {
     const gymId = Number(req.params.id);
@@ -1573,7 +1601,7 @@ var platform_admin_default = router8;
 
 // src/routes/notifications.ts
 import { Router as Router9 } from "express";
-import { db as db9, notificationSettingsTable } from "@workspace/db";
+import { db as db9, notificationSettingsTable as notificationSettingsTable2 } from "@workspace/db";
 import { eq as eq9 } from "drizzle-orm";
 var router9 = Router9();
 router9.use(requireAuth);
@@ -1586,10 +1614,10 @@ router9.get("/", async (req, res) => {
   try {
     const gymId = req.gymId;
     let settings = await db9.query.notificationSettingsTable.findFirst({
-      where: eq9(notificationSettingsTable.gymId, gymId)
+      where: eq9(notificationSettingsTable2.gymId, gymId)
     });
     if (!settings) {
-      const [created] = await db9.insert(notificationSettingsTable).values({ gymId, ...DEFAULT_TEMPLATES }).returning();
+      const [created] = await db9.insert(notificationSettingsTable2).values({ gymId, ...DEFAULT_TEMPLATES }).returning();
       settings = created;
     }
     res.json(settings);
@@ -1602,7 +1630,7 @@ router9.put("/", async (req, res) => {
   try {
     const gymId = req.gymId;
     const existing = await db9.query.notificationSettingsTable.findFirst({
-      where: eq9(notificationSettingsTable.gymId, gymId)
+      where: eq9(notificationSettingsTable2.gymId, gymId)
     });
     const ALLOWED = [
       "twilioAccountSid",
@@ -1624,10 +1652,10 @@ router9.put("/", async (req, res) => {
     }
     let settings;
     if (!existing) {
-      const [created] = await db9.insert(notificationSettingsTable).values({ gymId, ...DEFAULT_TEMPLATES, ...updates }).returning();
+      const [created] = await db9.insert(notificationSettingsTable2).values({ gymId, ...DEFAULT_TEMPLATES, ...updates }).returning();
       settings = created;
     } else {
-      const [updated] = await db9.update(notificationSettingsTable).set(updates).where(eq9(notificationSettingsTable.gymId, gymId)).returning();
+      const [updated] = await db9.update(notificationSettingsTable2).set(updates).where(eq9(notificationSettingsTable2.gymId, gymId)).returning();
       settings = updated;
     }
     res.json(settings);

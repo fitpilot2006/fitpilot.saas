@@ -4,6 +4,7 @@ import {
   db, platformAdminsTable, gymsTable, accessCodesTable,
   gymSubscriptionsTable, membersTable, gymApplicationsTable,
   gymUsersTable, paymentsTable, attendanceTable, workoutPlansTable,
+  brandingTable, notificationSettingsTable,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requirePlatformAdmin } from "../middlewares/auth.js";
@@ -234,6 +235,30 @@ router.post("/impersonate/:gymId", async (req, res) => {
       gymName: gym.name,
     });
   } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[impersonate]", msg); res.status(500).json({ error: msg }); }
+});
+
+// ── DELETE GYM (cascade) ──────────────────────────────────────────────────
+router.delete("/gyms/:id", async (req, res) => {
+  try {
+    const gymId = Number(req.params.id);
+    const gym = await db.query.gymsTable.findFirst({ where: eq(gymsTable.id, gymId) });
+    if (!gym) { res.status(404).json({ error: "Gym not found" }); return; }
+
+    // Cascade delete in dependency order
+    await db.delete(attendanceTable).where(eq(attendanceTable.gymId, gymId));
+    await db.delete(paymentsTable).where(eq(paymentsTable.gymId, gymId));
+    await db.delete(workoutPlansTable).where(eq(workoutPlansTable.gymId, gymId));
+    await db.delete(membersTable).where(eq(membersTable.gymId, gymId));
+    await db.delete(gymSubscriptionsTable).where(eq(gymSubscriptionsTable.gymId, gymId));
+    await db.delete(gymUsersTable).where(eq(gymUsersTable.gymId, gymId));
+
+    // Delete branding & notification settings
+    await db.delete(brandingTable).where(eq(brandingTable.gymId, gymId));
+    await db.delete(notificationSettingsTable).where(eq(notificationSettingsTable.gymId, gymId));
+
+    await db.delete(gymsTable).where(eq(gymsTable.id, gymId));
+    res.json({ success: true, deletedGymId: gymId, gymName: gym.name });
+  } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[delete gym]", msg); res.status(500).json({ error: msg }); }
 });
 
 // ── CHANGE GYM CREDENTIALS ────────────────────────────────────────────────

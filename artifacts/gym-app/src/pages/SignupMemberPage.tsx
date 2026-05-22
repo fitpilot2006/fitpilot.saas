@@ -4,24 +4,59 @@ import { Dumbbell, Eye, EyeOff } from "lucide-react";
 import { setAuth } from "../lib/auth.js";
 import { api } from "../lib/api.js";
 
+const COUNTRY_CODES = [
+  { code: "+1", label: "🇺🇸 +1" },
+  { code: "+44", label: "🇬🇧 +44" },
+  { code: "+92", label: "🇵🇰 +92" },
+  { code: "+91", label: "🇮🇳 +91" },
+  { code: "+971", label: "🇦🇪 +971" },
+  { code: "+966", label: "🇸🇦 +966" },
+  { code: "+61", label: "🇦🇺 +61" },
+  { code: "+49", label: "🇩🇪 +49" },
+  { code: "+33", label: "🇫🇷 +33" },
+  { code: "+86", label: "🇨🇳 +86" },
+  { code: "+81", label: "🇯🇵 +81" },
+  { code: "+55", label: "🇧🇷 +55" },
+  { code: "+20", label: "🇪🇬 +20" },
+  { code: "+234", label: "🇳🇬 +234" },
+  { code: "+27", label: "🇿🇦 +27" },
+];
+
 export default function SignupMemberPage() {
   const [, navigate] = useLocation();
-  const [form, setForm] = useState({ name: "", email: "", password: "", joinCode: "" });
+  const [form, setForm] = useState({
+    name: "", email: "", password: "", joinCode: "",
+    phone: "", countryCode: "+1",
+  });
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [agreed, setAgreed] = useState(false);
 
   function set(k: keyof typeof form) {
-    return (e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, [k]: e.target.value }));
+    return (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+      setForm(f => ({ ...f, [k]: e.target.value }));
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+
+    if (!form.phone.trim()) {
+      setError("Phone number is required");
+      return;
+    }
+
     setLoading(true);
     try {
-      const res = await api.post<{ token: string; user: any }>("/auth/signup/member", form);
+      const payload = {
+        name: form.name,
+        email: form.email,
+        password: form.password,
+        joinCode: form.joinCode,
+        phone: `${form.countryCode} ${form.phone}`.trim(),
+      };
+      const res = await api.post<{ token: string; user: any }>("/auth/signup/member", payload);
       setAuth(res.token, res.user);
       navigate("/member-portal");
     } catch (err: any) {
@@ -59,7 +94,6 @@ export default function SignupMemberPage() {
         </div>
 
         <div className="relative bg-slate-800 border border-white/8 rounded-3xl p-8 shadow-2xl">
-          {/* Header */}
           <div className="mb-6">
             <h2 className="text-xl font-bold text-white">Join your gym</h2>
             <p className="text-sm text-white/40 mt-1">Enter your gym's join code to sign up as a member</p>
@@ -72,6 +106,7 @@ export default function SignupMemberPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Join Code */}
             <div>
               <label className="block text-xs font-semibold text-white/50 mb-1.5 uppercase tracking-wider">
                 Gym Join Code
@@ -82,12 +117,13 @@ export default function SignupMemberPage() {
                 onChange={set("joinCode")}
                 required
                 className={inputCls}
-                placeholder="8-character code from your gym (e.g. SVH9BYGD)"
+                placeholder="8-character code (e.g. SVH9BYGD)"
                 autoFocus
               />
               <p className="text-xs text-white/25 mt-1">Ask your gym owner or staff for this code</p>
             </div>
 
+            {/* Full Name */}
             <div>
               <label className="block text-xs font-semibold text-white/50 mb-1.5 uppercase tracking-wider">
                 Your Full Name
@@ -102,6 +138,7 @@ export default function SignupMemberPage() {
               />
             </div>
 
+            {/* Email */}
             <div>
               <label className="block text-xs font-semibold text-white/50 mb-1.5 uppercase tracking-wider">
                 Email Address
@@ -116,6 +153,33 @@ export default function SignupMemberPage() {
               />
             </div>
 
+            {/* Phone */}
+            <div>
+              <label className="block text-xs font-semibold text-white/50 mb-1.5 uppercase tracking-wider">
+                Phone Number <span className="text-red-500">*</span>
+              </label>
+              <div className="flex gap-2">
+                <select
+                  value={form.countryCode}
+                  onChange={set("countryCode")}
+                  className="bg-white/5 border border-white/10 rounded-xl px-2 py-2.5 text-white text-sm focus:outline-none focus:border-red-500/60 transition-colors flex-shrink-0"
+                >
+                  {COUNTRY_CODES.map(c => (
+                    <option key={c.code} value={c.code} className="bg-slate-800">{c.label}</option>
+                  ))}
+                </select>
+                <input
+                  type="tel"
+                  value={form.phone}
+                  onChange={set("phone")}
+                  required
+                  className={inputCls}
+                  placeholder="555 0100"
+                />
+              </div>
+            </div>
+
+            {/* Password */}
             <div>
               <label className="block text-xs font-semibold text-white/50 mb-1.5 uppercase tracking-wider">
                 Password
@@ -139,6 +203,7 @@ export default function SignupMemberPage() {
               </div>
             </div>
 
+            {/* Terms */}
             <label className="flex items-start gap-3 cursor-pointer select-none group">
               <div className="relative flex-shrink-0 mt-0.5">
                 <input
