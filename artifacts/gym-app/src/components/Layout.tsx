@@ -322,10 +322,17 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 lg:p-6">
-          <div className="min-w-0 w-full">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 lg:p-6 flex flex-col">
+          <div className="min-w-0 w-full flex-1">
             {children}
           </div>
+          <footer className="mt-8 pt-4 border-t border-white/5 flex items-center justify-center gap-4 text-xs text-white/20">
+            <Link href="/terms" className="hover:text-white/50 transition-colors">Terms of Service</Link>
+            <span>·</span>
+            <Link href="/privacy" className="hover:text-white/50 transition-colors">Privacy Policy</Link>
+            <span>·</span>
+            <span>© 2026 GymFlow HQ</span>
+          </footer>
         </main>
       </div>
     </div>

@@ -10,6 +10,7 @@ export default function SignupMemberPage() {
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [agreed, setAgreed] = useState(false);
 
   function set(k: keyof typeof form) {
     return (e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, [k]: e.target.value }));
@@ -138,13 +139,37 @@ export default function SignupMemberPage() {
               </div>
             </div>
 
+            <label className="flex items-start gap-3 cursor-pointer select-none group">
+              <div className="relative flex-shrink-0 mt-0.5">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={e => setAgreed(e.target.checked)}
+                  className="sr-only"
+                />
+                <div className={`w-4.5 h-4.5 rounded border transition-all ${agreed ? "bg-red-600 border-red-600" : "border-white/25 bg-white/5 group-hover:border-white/40"}`}>
+                  {agreed && (
+                    <svg className="w-3 h-3 text-white absolute top-0.5 left-0.5" fill="none" viewBox="0 0 12 12">
+                      <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  )}
+                </div>
+              </div>
+              <span className="text-xs text-white/45 leading-relaxed">
+                I agree to the{" "}
+                <Link href="/terms" className="text-red-400 hover:text-red-300 transition-colors underline underline-offset-2">Terms of Service</Link>
+                {" "}and{" "}
+                <Link href="/privacy" className="text-red-400 hover:text-red-300 transition-colors underline underline-offset-2">Privacy Policy</Link>
+              </span>
+            </label>
+
             <button
               type="submit"
-              disabled={loading}
-              className="w-full py-3 rounded-xl font-semibold text-white text-sm transition-all mt-2 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
+              disabled={loading || !agreed}
+              className="w-full py-3 rounded-xl font-semibold text-white text-sm transition-all mt-2 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98]"
               style={{
                 background: "linear-gradient(135deg, #dc2626, #b91c1c)",
-                boxShadow: "0 4px 20px rgba(220,38,38,0.35)",
+                boxShadow: agreed ? "0 4px 20px rgba(220,38,38,0.35)" : "none",
               }}
             >
               {loading ? "Joining..." : "Join Gym"}

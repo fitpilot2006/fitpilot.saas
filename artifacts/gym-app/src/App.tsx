@@ -15,6 +15,8 @@ import NotificationsPage from "./pages/NotificationsPage.js";
 import MemberPortalPage from "./pages/MemberPortalPage.js";
 import PlatformAdminLoginPage from "./pages/platform/PlatformAdminLoginPage.js";
 import PlatformAdminDashboard from "./pages/platform/PlatformAdminDashboard.js";
+import TermsPage from "./pages/TermsPage.js";
+import PrivacyPage from "./pages/PrivacyPage.js";
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const token = getToken();
@@ -44,6 +46,8 @@ export default function App() {
       <Route path="/login" component={LoginPage} />
       <Route path="/signup/gym" component={SignupGymPage} />
       <Route path="/signup/member" component={SignupMemberPage} />
+      <Route path="/terms" component={TermsPage} />
+      <Route path="/privacy" component={PrivacyPage} />
 
       <Route path="/member-portal">
         {() => {

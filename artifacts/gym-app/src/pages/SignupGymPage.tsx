@@ -50,6 +50,7 @@ export default function SignupGymPage() {
   const [applyLoading, setApplyLoading] = useState(false);
   const [applyError, setApplyError] = useState("");
   const [applySuccess, setApplySuccess] = useState(false);
+  const [agreed, setAgreed] = useState(false);
 
   function set(k: keyof typeof form) {
     return (e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, [k]: e.target.value }));
@@ -164,8 +165,32 @@ export default function SignupGymPage() {
                   className={`${inputCls} uppercase font-mono tracking-wider`} placeholder="XXXX-XXXX" />
               </div>
 
-              <button type="submit" disabled={loading}
-                className="w-full bg-red-600 hover:bg-red-700 active:bg-red-800 disabled:opacity-50 text-white font-bold rounded-xl py-3 transition-all shadow-xl shadow-red-600/25 active:scale-[0.98] mt-1">
+              <label className="flex items-start gap-3 cursor-pointer select-none group">
+                <div className="relative flex-shrink-0 mt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={agreed}
+                    onChange={e => setAgreed(e.target.checked)}
+                    className="sr-only"
+                  />
+                  <div className={`w-4.5 h-4.5 rounded border transition-all ${agreed ? "bg-red-600 border-red-600" : "border-white/25 bg-white/5 group-hover:border-white/40"}`}>
+                    {agreed && (
+                      <svg className="w-3 h-3 text-white absolute top-0.5 left-0.5" fill="none" viewBox="0 0 12 12">
+                        <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    )}
+                  </div>
+                </div>
+                <span className="text-xs text-white/45 leading-relaxed">
+                  I agree to the{" "}
+                  <Link href="/terms" className="text-red-400 hover:text-red-300 transition-colors underline underline-offset-2">Terms of Service</Link>
+                  {" "}and{" "}
+                  <Link href="/privacy" className="text-red-400 hover:text-red-300 transition-colors underline underline-offset-2">Privacy Policy</Link>
+                </span>
+              </label>
+
+              <button type="submit" disabled={loading || !agreed}
+                className="w-full bg-red-600 hover:bg-red-700 active:bg-red-800 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold rounded-xl py-3 transition-all shadow-xl shadow-red-600/25 active:scale-[0.98] mt-1">
                 {loading ? "Creating account..." : "Create gym account"}
               </button>
             </form>
