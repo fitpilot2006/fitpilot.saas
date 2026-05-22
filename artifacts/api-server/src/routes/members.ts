@@ -11,11 +11,23 @@ function genMemberCode(): string {
   return `MEM-${digits}`;
 }
 
+/** Compute status dynamically — if a member is "active" but their expiry has passed,
+ *  treat them as "expired" without requiring a DB write. */
+function effectiveStatus(m: typeof membersTable.$inferSelect): string {
+  if (m.status === "active") {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (new Date(m.membershipExpiry) < today) return "expired";
+  }
+  return m.status;
+}
+
 function serializeMember(m: typeof membersTable.$inferSelect) {
   return {
     id: m.id, name: m.name, email: m.email, phone: m.phone,
     membershipType: m.membershipType, membershipExpiry: m.membershipExpiry,
-    status: m.status, joinedAt: m.joinedAt, workoutPlanId: m.workoutPlanId,
+    status: effectiveStatus(m),
+    joinedAt: m.joinedAt, workoutPlanId: m.workoutPlanId,
     notes: m.notes, photoUrl: m.photoUrl, qrToken: m.qrToken,
     memberCode: m.memberCode,
     emergencyContact: m.emergencyContact, address: m.address, dateOfBirth: m.dateOfBirth,
@@ -32,7 +44,7 @@ router.get("/", async (req, res) => {
       orderBy: (t, { desc }) => [desc(t.joinedAt)],
     });
 
-    if (status) members = members.filter(m => m.status === status);
+    if (status) members = members.filter(m => effectiveStatus(m) === status);
     if (search) {
       const s = search.toLowerCase();
       members = members.filter(m =>

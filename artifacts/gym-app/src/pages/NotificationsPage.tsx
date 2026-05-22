@@ -14,11 +14,19 @@ interface NotificationSettings {
   paymentReminderDays: number; expiryReminderDays: number;
   paymentTemplate: string | null; expiryTemplate: string | null; welcomeTemplate: string | null;
 }
-interface Member { id: number; name: string; phone: string; membershipExpiry: string; status: string; }
+interface Member {
+  id: number; name: string; phone: string;
+  membershipExpiry: string; status: string;
+}
+interface Payment {
+  id: number; memberId: number; amount: number;
+  status: string; dueDate: string;
+}
+interface Branding { gymName: string; }
 
 const DEFAULT_TEMPLATES = {
-  payment: "Hello {member_name}, your gym payment is pending for {gym_name}. Please contact gym administration.",
-  expiry: "Hello {member_name}, your gym membership at {gym_name} expires on {expiryDate}. Please renew to continue training!",
+  payment: "Hi {member_name}, your payment of {amount} is due on {dueDate}. Please visit the gym to renew your membership.",
+  expiry: "Hi {member_name}, your membership at {gym_name} expires on {expiryDate} ({daysLeft} days left). Please renew to continue training!",
   welcome: "Welcome to {gym_name}, {member_name}! 🎉 Your membership is active until {expiryDate}. We're excited to have you!",
 };
 
@@ -26,11 +34,44 @@ const TEMPLATE_VARS = ["{member_name}", "{gym_name}", "{amount}", "{dueDate}", "
 
 type Section = "whatsapp" | "reminders" | "templates";
 
+function fmtDate(d: string | null | undefined): string {
+  if (!d) return "";
+  return new Date(d).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+}
+
+function fmtAmount(n: number): string {
+  return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** Replace ALL template variables with real member data */
+function buildMessage(
+  template: string,
+  member: Member,
+  gymName: string,
+  pendingPayment?: { amount: number; dueDate: string },
+): string {
+  const expiryFormatted = fmtDate(member.membershipExpiry);
+  const daysLeft = Math.max(0, Math.ceil(
+    (new Date(member.membershipExpiry).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+  ));
+  const amountStr = pendingPayment ? fmtAmount(pendingPayment.amount) : "";
+  const dueDateStr = pendingPayment?.dueDate ? fmtDate(pendingPayment.dueDate) : expiryFormatted;
+
+  return template
+    .replace(/{name}/g, member.name)
+    .replace(/{member_name}/g, member.name)
+    .replace(/{gym_name}/g, gymName)
+    .replace(/{amount}/g, amountStr)
+    .replace(/{dueDate}/g, dueDateStr)
+    .replace(/{expiryDate}/g, expiryFormatted)
+    .replace(/{daysLeft}/g, String(daysLeft));
+}
+
 function openWhatsApp(phone: string, message: string) {
   const cleaned = phone.replace(/[\s\-()]/g, "");
   const number = cleaned.startsWith("+") ? cleaned.slice(1) : cleaned;
   const encoded = encodeURIComponent(message);
-  window.open(`https://wa.me/${number}?text=${encoded}`, "_blank");
+  window.open(`https://wa.me/${number}?text=${encoded}`, "_blank", "noopener,noreferrer");
 }
 
 export default function NotificationsPage() {
@@ -56,6 +97,17 @@ export default function NotificationsPage() {
   const { data: members = [] } = useQuery<Member[]>({
     queryKey: ["members", ""],
     queryFn: () => api.get("/members"),
+  });
+
+  const { data: payments = [] } = useQuery<Payment[]>({
+    queryKey: ["payments"],
+    queryFn: () => api.get("/payments"),
+  });
+
+  const { data: branding } = useQuery<Branding>({
+    queryKey: ["branding"],
+    queryFn: () => api.get("/branding"),
+    staleTime: 300_000,
   });
 
   useEffect(() => {
@@ -88,13 +140,24 @@ export default function NotificationsPage() {
     },
   });
 
+  const gymName = branding?.gymName ?? "your gym";
+
+  // Build a lookup: memberId → first pending/overdue payment
+  const pendingByMember: Record<number, { amount: number; dueDate: string }> = {};
+  for (const p of payments) {
+    if (p.status !== "paid" && !pendingByMember[p.memberId]) {
+      pendingByMember[p.memberId] = { amount: p.amount, dueDate: p.dueDate };
+    }
+  }
+
+  // Backend now returns computed status — "expired" for past-expiry active members
   const today = new Date();
   const expiringSoon = members.filter(m => {
     const d = new Date(m.membershipExpiry);
     const diff = Math.ceil((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-    return diff >= 0 && diff <= (form.expiryReminderDays ?? 7) && m.status === "active";
+    return m.status === "active" && diff >= 0 && diff <= (form.expiryReminderDays ?? 7);
   });
-  const overdue = members.filter(m => new Date(m.membershipExpiry) < today && m.status === "active");
+  const overdue = members.filter(m => m.status === "expired");
 
   if (isLoading) return (
     <div className="flex items-center justify-center h-48">
@@ -159,10 +222,8 @@ export default function NotificationsPage() {
             ) : (
               <div className="space-y-2">
                 {expiringSoon.map(m => {
-                  const msg = form.expiryTemplate
-                    .replace("{member_name}", m.name)
-                    .replace("{expiryDate}", m.membershipExpiry)
-                    .replace("{daysLeft}", String(Math.ceil((new Date(m.membershipExpiry).getTime() - Date.now()) / 86400000)));
+                  const msg = buildMessage(form.expiryTemplate, m, gymName, pendingByMember[m.id]);
+                  const daysLeft = Math.ceil((new Date(m.membershipExpiry).getTime() - Date.now()) / 86400000);
                   return (
                     <div key={m.id} className="flex items-center gap-3 px-3 py-2.5 bg-slate-900 rounded-xl">
                       <div className="w-8 h-8 bg-amber-500/15 rounded-lg flex items-center justify-center flex-shrink-0">
@@ -170,7 +231,9 @@ export default function NotificationsPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-white truncate">{m.name}</p>
-                        <p className="text-xs text-slate-500 truncate">{m.phone}</p>
+                        <p className="text-xs text-slate-500 truncate">
+                          {m.phone} · expires {daysLeft <= 0 ? "today" : `in ${daysLeft}d`}
+                        </p>
                       </div>
                       <button onClick={() => openWhatsApp(m.phone, msg)}
                         className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-1.5 rounded-lg font-medium transition-all flex-shrink-0">
@@ -195,9 +258,7 @@ export default function NotificationsPage() {
             ) : (
               <div className="space-y-2">
                 {overdue.map(m => {
-                  const msg = form.paymentTemplate
-                    .replace("{member_name}", m.name)
-                    .replace(/{gym_name}/g, "the gym");
+                  const msg = buildMessage(form.paymentTemplate, m, gymName, pendingByMember[m.id]);
                   return (
                     <div key={m.id} className="flex items-center gap-3 px-3 py-2.5 bg-slate-900 rounded-xl">
                       <div className="w-8 h-8 bg-red-500/15 rounded-lg flex items-center justify-center flex-shrink-0">
@@ -205,7 +266,9 @@ export default function NotificationsPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-white truncate">{m.name}</p>
-                        <p className="text-xs text-slate-500 truncate">{m.phone}</p>
+                        <p className="text-xs text-slate-500 truncate">
+                          {m.phone} · expired {fmtDate(m.membershipExpiry)}
+                        </p>
                       </div>
                       <button onClick={() => openWhatsApp(m.phone, msg)}
                         className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-1.5 rounded-lg font-medium transition-all flex-shrink-0">
@@ -234,7 +297,7 @@ export default function NotificationsPage() {
                     <p className="text-xs font-medium text-white truncate">{m.name}</p>
                     <p className="text-xs text-slate-600 truncate">{m.phone}</p>
                   </div>
-                  <button onClick={() => openWhatsApp(m.phone, `Hello ${m.name},`)}
+                  <button onClick={() => openWhatsApp(m.phone, buildMessage(form.expiryTemplate, m, gymName, pendingByMember[m.id]))}
                     className="flex items-center gap-1 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 text-xs px-2.5 py-1 rounded-lg transition-all border border-emerald-500/20 flex-shrink-0">
                     <ExternalLink className="w-3 h-3" /> Chat
                   </button>
@@ -346,13 +409,12 @@ export default function NotificationsPage() {
                 className="w-full bg-slate-900 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-white/20 resize-none" />
               <div className="bg-slate-900 rounded-xl px-3 py-2.5 text-xs text-slate-400 border border-white/5">
                 <span className="text-slate-500 font-medium">Preview: </span>
-                {((form as any)[key] as string)
-                  .replace(/{member_name}/g, "John Doe")
-                  .replace(/{gym_name}/g, "My Gym")
-                  .replace(/{amount}/g, "$49.99")
-                  .replace(/{dueDate}/g, "Jan 30, 2026")
-                  .replace(/{expiryDate}/g, "Feb 15, 2026")
-                  .replace(/{daysLeft}/g, "7")}
+                {buildMessage(
+                  (form as any)[key] as string,
+                  { id: 0, name: "John Doe", phone: "", membershipExpiry: new Date(Date.now() + 7 * 86400000).toISOString(), status: "active" },
+                  gymName,
+                  { amount: 49.99, dueDate: new Date(Date.now() + 7 * 86400000).toISOString() },
+                )}
               </div>
             </div>
           ))}

@@ -33,9 +33,18 @@ router.get("/stats", async (req, res) => {
       return t >= startOfDay && t <= endOfDay;
     }).length;
 
+    // Compute expiry-based status dynamically — do not rely on the stored status column
+    // because it is never automatically updated when a membership date passes.
+    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+
     const totalMembers = members.length;
-    const activeMembers = members.filter(m => m.status === "active").length;
-    const expiredMembers = members.filter(m => m.status === "expired").length;
+    const activeMembers = members.filter(m =>
+      m.status === "active" && new Date(m.membershipExpiry).getTime() >= todayMidnight
+    ).length;
+    const expiredMembers = members.filter(m =>
+      m.status === "expired" ||
+      (m.status === "active" && new Date(m.membershipExpiry).getTime() < todayMidnight)
+    ).length;
     const newMembersThisMonth = members.filter(m => toMs(m.joinedAt) >= startOfMonth).length;
 
     const paidThisMonth = payments.filter(p => {

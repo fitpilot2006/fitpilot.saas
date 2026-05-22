@@ -297,6 +297,14 @@ function genMemberCode() {
   const digits = Math.floor(1e4 + Math.random() * 9e4);
   return `MEM-${digits}`;
 }
+function effectiveStatus(m) {
+  if (m.status === "active") {
+    const today = /* @__PURE__ */ new Date();
+    today.setHours(0, 0, 0, 0);
+    if (new Date(m.membershipExpiry) < today) return "expired";
+  }
+  return m.status;
+}
 function serializeMember(m) {
   return {
     id: m.id,
@@ -305,7 +313,7 @@ function serializeMember(m) {
     phone: m.phone,
     membershipType: m.membershipType,
     membershipExpiry: m.membershipExpiry,
-    status: m.status,
+    status: effectiveStatus(m),
     joinedAt: m.joinedAt,
     workoutPlanId: m.workoutPlanId,
     notes: m.notes,
@@ -325,7 +333,7 @@ router2.get("/", async (req, res) => {
       where: eq2(membersTable.gymId, gymId),
       orderBy: (t, { desc: desc2 }) => [desc2(t.joinedAt)]
     });
-    if (status) members = members.filter((m) => m.status === status);
+    if (status) members = members.filter((m) => effectiveStatus(m) === status);
     if (search) {
       const s = search.toLowerCase();
       members = members.filter(
@@ -871,9 +879,14 @@ router7.get("/stats", async (req, res) => {
       const t = toMs(a.checkInAt);
       return t >= startOfDay && t <= endOfDay;
     }).length;
+    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const totalMembers = members.length;
-    const activeMembers = members.filter((m) => m.status === "active").length;
-    const expiredMembers = members.filter((m) => m.status === "expired").length;
+    const activeMembers = members.filter(
+      (m) => m.status === "active" && new Date(m.membershipExpiry).getTime() >= todayMidnight
+    ).length;
+    const expiredMembers = members.filter(
+      (m) => m.status === "expired" || m.status === "active" && new Date(m.membershipExpiry).getTime() < todayMidnight
+    ).length;
     const newMembersThisMonth = members.filter((m) => toMs(m.joinedAt) >= startOfMonth).length;
     const paidThisMonth = payments.filter((p) => {
       const t = toMs(p.createdAt);
