@@ -1011,7 +1011,9 @@ import {
   gymSubscriptionsTable,
   membersTable as membersTable4,
   gymApplicationsTable,
-  gymUsersTable as gymUsersTable2
+  gymUsersTable as gymUsersTable2,
+  paymentsTable as paymentsTable3,
+  attendanceTable as attendanceTable3
 } from "@workspace/db";
 import { eq as eq8 } from "drizzle-orm";
 init_jwt();
@@ -1328,6 +1330,242 @@ router8.patch("/gyms/:id/credentials", async (req, res) => {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("[credentials]", msg);
+    res.status(500).json({ error: msg });
+  }
+});
+router8.get("/backup/health", async (_req, res) => {
+  try {
+    const [gyms, members, payments, attendance, subscriptions, codes, users, applications] = await Promise.all([
+      db8.query.gymsTable.findMany(),
+      db8.query.membersTable.findMany(),
+      db8.query.paymentsTable.findMany(),
+      db8.query.attendanceTable.findMany(),
+      db8.query.gymSubscriptionsTable.findMany(),
+      db8.query.accessCodesTable.findMany(),
+      db8.query.gymUsersTable.findMany(),
+      db8.query.gymApplicationsTable.findMany()
+    ]);
+    res.json({
+      status: "healthy",
+      checkedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      tables: {
+        gyms: gyms.length,
+        members: members.length,
+        payments: payments.length,
+        attendance: attendance.length,
+        gym_subscriptions: subscriptions.length,
+        access_codes: codes.length,
+        gym_users: users.length,
+        gym_applications: applications.length
+      }
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[backup/health]", msg);
+    res.status(500).json({ status: "error", error: msg });
+  }
+});
+router8.get("/backup/export", async (_req, res) => {
+  try {
+    const [gyms, members, payments, attendance, subscriptions, codes] = await Promise.all([
+      db8.query.gymsTable.findMany(),
+      db8.query.membersTable.findMany(),
+      db8.query.paymentsTable.findMany(),
+      db8.query.attendanceTable.findMany(),
+      db8.query.gymSubscriptionsTable.findMany(),
+      db8.query.accessCodesTable.findMany()
+    ]);
+    const date = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
+    const backup = { exportedAt: (/* @__PURE__ */ new Date()).toISOString(), version: "2.0", gyms, members, payments, attendance, gym_subscriptions: subscriptions, access_codes: codes };
+    res.setHeader("Content-Disposition", `attachment; filename="gymflow-backup-${date}.json"`);
+    res.setHeader("Content-Type", "application/json");
+    res.json(backup);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[backup/export]", msg);
+    res.status(500).json({ error: msg });
+  }
+});
+function toCSV(rows) {
+  if (!rows.length) return "";
+  const headers = Object.keys(rows[0]);
+  const escape = (v) => {
+    if (v === null || v === void 0) return "";
+    const s = v instanceof Date ? v.toISOString() : String(v);
+    return s.includes(",") || s.includes('"') || s.includes("\n") ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return [headers.join(","), ...rows.map((r) => headers.map((h) => escape(r[h])).join(","))].join("\n");
+}
+router8.get("/backup/export/:table", async (req, res) => {
+  const { table } = req.params;
+  const format = req.query.format ?? "csv";
+  try {
+    let data = [];
+    switch (table) {
+      case "gyms":
+        data = await db8.query.gymsTable.findMany();
+        break;
+      case "members":
+        data = await db8.query.membersTable.findMany();
+        break;
+      case "payments":
+        data = await db8.query.paymentsTable.findMany();
+        break;
+      case "attendance":
+        data = await db8.query.attendanceTable.findMany();
+        break;
+      case "subscriptions":
+        data = await db8.query.gymSubscriptionsTable.findMany();
+        break;
+      case "access_codes":
+        data = await db8.query.accessCodesTable.findMany();
+        break;
+      default:
+        res.status(404).json({ error: "Unknown table" });
+        return;
+    }
+    const date = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
+    if (format === "json") {
+      res.setHeader("Content-Disposition", `attachment; filename="gymflow-${table}-${date}.json"`);
+      res.setHeader("Content-Type", "application/json");
+      res.json({ exportedAt: (/* @__PURE__ */ new Date()).toISOString(), table, count: data.length, data });
+    } else {
+      res.setHeader("Content-Disposition", `attachment; filename="gymflow-${table}-${date}.csv"`);
+      res.setHeader("Content-Type", "text/csv");
+      res.send(toCSV(data));
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[backup/export/:table]", msg);
+    res.status(500).json({ error: msg });
+  }
+});
+router8.post("/backup/import", async (req, res) => {
+  const summary = {};
+  function track(t) {
+    if (!summary[t]) summary[t] = { inserted: 0, skipped: 0, errors: [] };
+    return summary[t];
+  }
+  try {
+    const data = req.body;
+    for (const row of data.access_codes ?? []) {
+      const t = track("access_codes");
+      try {
+        const result = await db8.insert(accessCodesTable2).values({
+          code: String(row.code),
+          label: row.label ? String(row.label) : null,
+          active: Boolean(row.active ?? true),
+          used: Boolean(row.used ?? false),
+          usedAt: row.used_at ? new Date(String(row.used_at)) : null,
+          usedByGymId: row.used_by_gym_id ? Number(row.used_by_gym_id) : null
+        }).onConflictDoNothing().returning();
+        if (result.length) t.inserted++;
+        else t.skipped++;
+      } catch (e) {
+        t.errors.push(String(e.message));
+      }
+    }
+    for (const row of data.gyms ?? []) {
+      const t = track("gyms");
+      try {
+        let slug = String(row.slug ?? "").trim() || String(row.name ?? "gym").toLowerCase().replace(/[^a-z0-9]/g, "-");
+        const existing = await db8.query.gymsTable.findFirst({ where: eq8(gymsTable4.slug, slug) });
+        if (existing) {
+          t.skipped++;
+          continue;
+        }
+        await db8.insert(gymsTable4).values({
+          name: String(row.name ?? "Imported Gym"),
+          slug,
+          plan: String(row.plan ?? "starter"),
+          status: String(row.status ?? "active"),
+          memberJoinCode: row.member_join_code ? String(row.member_join_code) : null,
+          memberLimit: row.member_limit ? Number(row.member_limit) : null,
+          subscriptionExpiry: row.subscription_expiry ? String(row.subscription_expiry) : null
+        });
+        t.inserted++;
+      } catch (e) {
+        t.errors.push(String(e.message));
+      }
+    }
+    for (const row of data.members ?? []) {
+      const t = track("members");
+      try {
+        const gymId = Number(row.gym_id ?? row.gymId ?? 0);
+        if (!gymId) {
+          t.skipped++;
+          continue;
+        }
+        await db8.insert(membersTable4).values({
+          gymId,
+          name: String(row.name ?? ""),
+          email: String(row.email ?? ""),
+          phone: String(row.phone ?? ""),
+          membershipType: String(row.membership_type ?? row.membershipType ?? "basic"),
+          membershipExpiry: String(row.membership_expiry ?? row.membershipExpiry ?? (/* @__PURE__ */ new Date()).toISOString().split("T")[0]),
+          status: String(row.status ?? "active"),
+          notes: row.notes ? String(row.notes) : null
+        });
+        t.inserted++;
+      } catch (e) {
+        t.errors.push(String(e.message));
+      }
+    }
+    for (const row of data.payments ?? []) {
+      const t = track("payments");
+      try {
+        await db8.insert(paymentsTable3).values({
+          gymId: Number(row.gym_id ?? row.gymId),
+          memberId: Number(row.member_id ?? row.memberId),
+          memberName: String(row.member_name ?? row.memberName ?? ""),
+          amount: String(row.amount ?? "0"),
+          status: String(row.status ?? "pending"),
+          description: row.description ? String(row.description) : null,
+          dueDate: String(row.due_date ?? row.dueDate ?? (/* @__PURE__ */ new Date()).toISOString().split("T")[0])
+        });
+        t.inserted++;
+      } catch (e) {
+        t.errors.push(String(e.message));
+      }
+    }
+    for (const row of data.attendance ?? []) {
+      const t = track("attendance");
+      try {
+        await db8.insert(attendanceTable3).values({
+          gymId: Number(row.gym_id ?? row.gymId),
+          memberId: Number(row.member_id ?? row.memberId),
+          memberName: String(row.member_name ?? row.memberName ?? ""),
+          checkInAt: row.check_in_at ? new Date(String(row.check_in_at)) : /* @__PURE__ */ new Date(),
+          notes: row.notes ? String(row.notes) : null
+        });
+        t.inserted++;
+      } catch (e) {
+        t.errors.push(String(e.message));
+      }
+    }
+    for (const row of data.gym_subscriptions ?? []) {
+      const t = track("gym_subscriptions");
+      try {
+        await db8.insert(gymSubscriptionsTable).values({
+          gymId: Number(row.gym_id ?? row.gymId),
+          plan: String(row.plan ?? "starter"),
+          startDate: String(row.start_date ?? row.startDate ?? ""),
+          endDate: String(row.end_date ?? row.endDate ?? ""),
+          status: String(row.status ?? "active"),
+          notes: row.notes ? String(row.notes) : null
+        });
+        t.inserted++;
+      } catch (e) {
+        t.errors.push(String(e.message));
+      }
+    }
+    const totalInserted = Object.values(summary).reduce((s, v) => s + v.inserted, 0);
+    const totalSkipped = Object.values(summary).reduce((s, v) => s + v.skipped, 0);
+    const totalErrors = Object.values(summary).reduce((s, v) => s + v.errors.length, 0);
+    res.json({ success: totalErrors === 0, totalInserted, totalSkipped, totalErrors, summary });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[backup/import]", msg);
     res.status(500).json({ error: msg });
   }
 });

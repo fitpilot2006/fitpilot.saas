@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Shield, LogOut, Building2, Key, Plus, Trash2, Ban, CheckCircle,
   Users, Activity, Calendar, AlertCircle,
   Edit3, X, ChevronRight, Send, FileText, Eye, KeyRound,
+  Download, Upload, Database, HardDrive, RefreshCw, AlertTriangle,
 } from "lucide-react";
 import { clearPaAuth, getPaUser, setAuth, setImpersonating } from "../../lib/auth.js";
 import { api } from "../../lib/api.js";
 import { formatDate } from "../../lib/utils.js";
+import { getPaToken } from "../../lib/auth.js";
 
 interface Gym {
   id: number; name: string; slug: string; plan: string; status: string;
@@ -35,6 +37,14 @@ interface GymApplication {
   status: string; assignedAccessCode: string | null; assignedExpiry: string | null;
   assignedMemberLimit: number | null; rejectionReason: string | null; createdAt: string;
 }
+interface BackupHealth {
+  status: string; checkedAt: string;
+  tables: Record<string, number>;
+}
+interface ImportResult {
+  success: boolean; totalInserted: number; totalSkipped: number; totalErrors: number;
+  summary: Record<string, { inserted: number; skipped: number; errors: string[] }>;
+}
 
 const PLANS = ["starter", "basic", "pro", "enterprise"];
 const SUB_DURATIONS = [
@@ -42,6 +52,15 @@ const SUB_DURATIONS = [
   { label: "3 Months", months: 3 },
   { label: "6 Months", months: 6 },
   { label: "12 Months", months: 12 },
+];
+
+const TABLE_EXPORTS = [
+  { key: "gyms", label: "Gyms" },
+  { key: "members", label: "Members" },
+  { key: "payments", label: "Payments" },
+  { key: "attendance", label: "Attendance" },
+  { key: "subscriptions", label: "Subscriptions" },
+  { key: "access_codes", label: "Access Codes" },
 ];
 
 function addMonths(months: number): string {
@@ -60,7 +79,7 @@ function StatCard({ label, value, sub, color }: { label: string; value: number |
   );
 }
 
-type TabKey = "overview" | "gyms" | "codes" | "subscriptions" | "applications";
+type TabKey = "overview" | "gyms" | "codes" | "subscriptions" | "applications" | "backup";
 
 export default function PlatformAdminDashboard() {
   const qc = useQueryClient();
@@ -78,6 +97,18 @@ export default function PlatformAdminDashboard() {
   const [credsModal, setCredsModal] = useState<Gym | null>(null);
   const [credsForm, setCredsForm] = useState({ email: "", password: "" });
   const [credsSuccess, setCredsSuccess] = useState(false);
+
+  // Confirmation dialogs
+  const [deleteCodeConfirm, setDeleteCodeConfirm] = useState<AccessCode | null>(null);
+  const [toggleGymConfirm, setToggleGymConfirm] = useState<{ gym: Gym; newStatus: string } | null>(null);
+
+  // Backup state
+  const [exportLoading, setExportLoading] = useState<string | null>(null);
+  const [importLoading, setImportLoading] = useState(false);
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [lastExportTime, setLastExportTime] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: stats } = useQuery<PlatformStats>({
     queryKey: ["pa-stats"],
@@ -101,11 +132,20 @@ export default function PlatformAdminDashboard() {
     queryFn: () => api.get("/platform-admin/applications", true),
     refetchInterval: 60_000,
   });
+  const { data: backupHealth, refetch: refetchHealth, isFetching: healthLoading } = useQuery<BackupHealth>({
+    queryKey: ["pa-backup-health"],
+    queryFn: () => api.get("/platform-admin/backup/health", true),
+    enabled: tab === "backup",
+  });
 
   const toggleGymMutation = useMutation({
     mutationFn: ({ id, status }: { id: number; status: string }) =>
       api.patch(`/platform-admin/gyms/${id}`, { status }, true),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["pa-gyms"] }); qc.invalidateQueries({ queryKey: ["pa-stats"] }); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["pa-gyms"] });
+      qc.invalidateQueries({ queryKey: ["pa-stats"] });
+      setToggleGymConfirm(null);
+    },
   });
   const updateGymMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: typeof editForm }) =>
@@ -118,7 +158,11 @@ export default function PlatformAdminDashboard() {
   });
   const deleteCodeMutation = useMutation({
     mutationFn: (id: number) => api.delete(`/platform-admin/access-codes/${id}`, true),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["pa-codes"] }); qc.invalidateQueries({ queryKey: ["pa-stats"] }); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["pa-codes"] });
+      qc.invalidateQueries({ queryKey: ["pa-stats"] });
+      setDeleteCodeConfirm(null);
+    },
   });
   const createSubMutation = useMutation({
     mutationFn: (gymId: number) => api.post("/platform-admin/subscriptions", { gymId, ...subForm }, true),
@@ -160,6 +204,72 @@ export default function PlatformAdminDashboard() {
     setEditGym(g);
   }
 
+  async function handleExportFull() {
+    setExportLoading("full");
+    try {
+      const token = getPaToken();
+      const res = await fetch("/api/platform-admin/backup/export", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error("Export failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `gymflow-backup-${new Date().toISOString().split("T")[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setLastExportTime(new Date().toLocaleString());
+    } catch (e) {
+      console.error("Export error:", e);
+    } finally {
+      setExportLoading(null);
+    }
+  }
+
+  async function handleExportTable(tableKey: string, format: "csv" | "json") {
+    setExportLoading(`${tableKey}-${format}`);
+    try {
+      const token = getPaToken();
+      const res = await fetch(`/api/platform-admin/backup/export/${tableKey}?format=${format}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error("Export failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `gymflow-${tableKey}-${new Date().toISOString().split("T")[0]}.${format}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      console.error("Export error:", e);
+    } finally {
+      setExportLoading(null);
+    }
+  }
+
+  async function handleImport(file: File) {
+    setImportLoading(true);
+    setImportResult(null);
+    setImportError(null);
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      const result = await api.post<ImportResult>("/platform-admin/backup/import", data, true);
+      setImportResult(result);
+      qc.invalidateQueries({ queryKey: ["pa-gyms"] });
+      qc.invalidateQueries({ queryKey: ["pa-stats"] });
+      qc.invalidateQueries({ queryKey: ["pa-codes"] });
+      qc.invalidateQueries({ queryKey: ["pa-backup-health"] });
+    } catch (e) {
+      setImportError((e as Error).message ?? "Import failed");
+    } finally {
+      setImportLoading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
   const pendingApps = applications.filter(a => a.status === "pending");
 
   const tabs: { key: TabKey; label: string; icon: React.ElementType; badge?: number }[] = [
@@ -168,6 +278,7 @@ export default function PlatformAdminDashboard() {
     { key: "applications", label: "Applications", icon: FileText, badge: pendingApps.length },
     { key: "codes", label: "Access Codes", icon: Key },
     { key: "subscriptions", label: "Subscriptions", icon: Calendar },
+    { key: "backup", label: "Backup", icon: HardDrive },
   ];
 
   const inputCls = "w-full bg-slate-800 border border-white/8 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-violet-500/50";
@@ -366,7 +477,7 @@ export default function PlatformAdminDashboard() {
                                 <Calendar className="w-3.5 h-3.5" />
                               </button>
                               <button
-                                onClick={() => toggleGymMutation.mutate({ id: g.id, status: g.status === "active" ? "suspended" : "active" })}
+                                onClick={() => setToggleGymConfirm({ gym: g, newStatus: g.status === "active" ? "suspended" : "active" })}
                                 disabled={toggleGymMutation.isPending}
                                 title={g.status === "active" ? "Suspend" : "Activate"}
                                 className={`p-1.5 rounded-lg transition-all ${g.status === "active" ? "text-slate-500 hover:text-red-400 hover:bg-red-500/10" : "text-slate-500 hover:text-emerald-400 hover:bg-emerald-500/10"}`}>
@@ -387,7 +498,6 @@ export default function PlatformAdminDashboard() {
         {/* APPLICATIONS */}
         {tab === "applications" && (
           <div className="space-y-4">
-            {/* Filter tabs */}
             <div className="flex gap-2 flex-wrap">
               {["All", "Pending", "Approved", "Rejected"].map(f => {
                 const count = f === "All" ? applications.length : applications.filter(a => a.status === f.toLowerCase()).length;
@@ -518,7 +628,7 @@ export default function PlatformAdminDashboard() {
                           <td className="px-4 py-3 text-slate-500 text-xs hidden md:table-cell">{formatDate(c.createdAt)}</td>
                           <td className="px-4 py-3 text-right">
                             {!c.used && (
-                              <button onClick={() => deleteCodeMutation.mutate(c.id)} disabled={deleteCodeMutation.isPending}
+                              <button onClick={() => setDeleteCodeConfirm(c)} disabled={deleteCodeMutation.isPending}
                                 className="text-slate-500 hover:text-red-400 transition-colors p-1">
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -578,6 +688,159 @@ export default function PlatformAdminDashboard() {
             )}
           </div>
         )}
+
+        {/* BACKUP */}
+        {tab === "backup" && (
+          <div className="space-y-5">
+
+            {/* DB Health */}
+            <div className="bg-slate-900 border border-white/5 rounded-2xl p-5">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                  <Database className="w-4 h-4 text-violet-400" /> Database Health
+                </h3>
+                <button onClick={() => refetchHealth()}
+                  disabled={healthLoading}
+                  className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 px-3 py-1.5 rounded-lg transition-all">
+                  <RefreshCw className={`w-3.5 h-3.5 ${healthLoading ? "animate-spin" : ""}`} /> Refresh
+                </button>
+              </div>
+              {backupHealth ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className={`w-2.5 h-2.5 rounded-full ${backupHealth.status === "healthy" ? "bg-emerald-400" : "bg-red-400"}`} />
+                    <span className={`text-sm font-medium capitalize ${backupHealth.status === "healthy" ? "text-emerald-400" : "text-red-400"}`}>
+                      {backupHealth.status}
+                    </span>
+                    <span className="text-xs text-slate-600 ml-auto">Checked {new Date(backupHealth.checkedAt).toLocaleTimeString()}</span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {Object.entries(backupHealth.tables).map(([name, count]) => (
+                      <div key={name} className="bg-slate-800 rounded-xl p-3">
+                        <p className="text-xs text-slate-500 capitalize">{name.replace(/_/g, " ")}</p>
+                        <p className="text-xl font-bold text-white mt-1">{count}</p>
+                        <p className="text-xs text-slate-600">rows</p>
+                      </div>
+                    ))}
+                  </div>
+                  {lastExportTime && (
+                    <p className="text-xs text-slate-500 pt-1">Last export: <span className="text-slate-400">{lastExportTime}</span></p>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center justify-center py-8 text-slate-600 text-sm gap-2">
+                  {healthLoading
+                    ? <><div className="animate-spin rounded-full h-4 w-4 border-2 border-violet-500 border-t-transparent" /> Checking…</>
+                    : "Click Refresh to check database health"
+                  }
+                </div>
+              )}
+            </div>
+
+            {/* Full Backup Export */}
+            <div className="bg-slate-900 border border-white/5 rounded-2xl p-5">
+              <h3 className="text-sm font-semibold text-white flex items-center gap-2 mb-1">
+                <Download className="w-4 h-4 text-emerald-400" /> Export Backup
+              </h3>
+              <p className="text-xs text-slate-500 mb-4">Download a complete JSON backup of all platform data.</p>
+              <button onClick={handleExportFull} disabled={exportLoading === "full"}
+                className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-emerald-500/20">
+                {exportLoading === "full"
+                  ? <><div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" /> Exporting…</>
+                  : <><Download className="w-4 h-4" /> Download Full Backup (JSON)</>
+                }
+              </button>
+
+              <div className="mt-5 pt-5 border-t border-white/5">
+                <p className="text-xs text-slate-500 mb-3 font-medium uppercase tracking-wider">Export Individual Tables</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {TABLE_EXPORTS.map(({ key, label }) => (
+                    <div key={key} className="flex items-center justify-between bg-slate-800 rounded-xl px-4 py-3">
+                      <span className="text-sm text-slate-300 font-medium">{label}</span>
+                      <div className="flex gap-2">
+                        <button onClick={() => handleExportTable(key, "csv")}
+                          disabled={!!exportLoading}
+                          className="text-xs bg-white/5 hover:bg-violet-500/15 text-slate-400 hover:text-violet-300 border border-white/8 hover:border-violet-500/25 px-2.5 py-1 rounded-lg transition-all font-mono">
+                          CSV
+                        </button>
+                        <button onClick={() => handleExportTable(key, "json")}
+                          disabled={!!exportLoading}
+                          className="text-xs bg-white/5 hover:bg-violet-500/15 text-slate-400 hover:text-violet-300 border border-white/8 hover:border-violet-500/25 px-2.5 py-1 rounded-lg transition-all font-mono">
+                          JSON
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Import / Restore */}
+            <div className="bg-slate-900 border border-white/5 rounded-2xl p-5">
+              <h3 className="text-sm font-semibold text-white flex items-center gap-2 mb-1">
+                <Upload className="w-4 h-4 text-amber-400" /> Import / Restore
+              </h3>
+              <p className="text-xs text-slate-500 mb-4">
+                Upload a JSON backup file. Duplicate records are skipped automatically. Existing data is never overwritten.
+              </p>
+
+              <div className="bg-amber-500/8 border border-amber-500/20 rounded-xl p-3 text-xs text-amber-400 mb-4 flex items-start gap-2">
+                <AlertTriangle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                Only JSON files exported from GymFlow are supported. Members with a missing gym ID will be skipped.
+              </div>
+
+              <input ref={fileInputRef} type="file" accept=".json" className="hidden"
+                onChange={e => { const f = e.target.files?.[0]; if (f) handleImport(f); }} />
+              <button onClick={() => fileInputRef.current?.click()} disabled={importLoading}
+                className="flex items-center gap-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-all">
+                {importLoading
+                  ? <><div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" /> Importing…</>
+                  : <><Upload className="w-4 h-4" /> Choose Backup File (.json)</>
+                }
+              </button>
+
+              {importError && (
+                <div className="mt-4 bg-red-500/10 border border-red-500/25 rounded-xl px-4 py-3 text-red-400 text-sm flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" /> {importError}
+                </div>
+              )}
+
+              {importResult && (
+                <div className={`mt-4 rounded-xl border p-4 ${importResult.success ? "bg-emerald-500/8 border-emerald-500/20" : "bg-amber-500/8 border-amber-500/20"}`}>
+                  <p className={`text-sm font-semibold mb-3 ${importResult.success ? "text-emerald-400" : "text-amber-400"}`}>
+                    {importResult.success ? "Import completed successfully" : "Import completed with some errors"}
+                  </p>
+                  <div className="grid grid-cols-3 gap-3 mb-3">
+                    <div className="bg-white/5 rounded-lg p-2.5 text-center">
+                      <p className="text-lg font-bold text-emerald-400">{importResult.totalInserted}</p>
+                      <p className="text-xs text-slate-500">Inserted</p>
+                    </div>
+                    <div className="bg-white/5 rounded-lg p-2.5 text-center">
+                      <p className="text-lg font-bold text-slate-400">{importResult.totalSkipped}</p>
+                      <p className="text-xs text-slate-500">Skipped</p>
+                    </div>
+                    <div className="bg-white/5 rounded-lg p-2.5 text-center">
+                      <p className={`text-lg font-bold ${importResult.totalErrors > 0 ? "text-red-400" : "text-slate-600"}`}>{importResult.totalErrors}</p>
+                      <p className="text-xs text-slate-500">Errors</p>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    {Object.entries(importResult.summary).map(([table, r]) => (
+                      <div key={table} className="flex items-center gap-3 text-xs">
+                        <span className="text-slate-500 capitalize w-28 flex-shrink-0">{table.replace(/_/g, " ")}</span>
+                        <span className="text-emerald-400">+{r.inserted}</span>
+                        {r.skipped > 0 && <span className="text-slate-500">skipped {r.skipped}</span>}
+                        {r.errors.length > 0 && <span className="text-red-400">{r.errors.length} error(s): {r.errors[0]}</span>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+          </div>
+        )}
+
       </main>
 
       {/* ── MODALS ── */}
@@ -797,6 +1060,74 @@ export default function PlatformAdminDashboard() {
           </div>
         </div>
       )}
+
+      {/* Confirm Delete Access Code */}
+      {deleteCodeConfirm && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-slate-900 border border-red-500/20 rounded-2xl w-full max-w-sm shadow-2xl">
+            <div className="p-6 text-center space-y-4">
+              <div className="w-12 h-12 bg-red-500/15 rounded-full flex items-center justify-center mx-auto border border-red-500/25">
+                <AlertTriangle className="w-6 h-6 text-red-400" />
+              </div>
+              <div>
+                <h3 className="font-bold text-white text-base">Delete Access Code?</h3>
+                <p className="text-slate-400 text-sm mt-1">
+                  Code <span className="font-mono font-bold text-white">{deleteCodeConfirm.code}</span> will be permanently deleted.
+                </p>
+              </div>
+              <div className="flex gap-3">
+                <button onClick={() => setDeleteCodeConfirm(null)}
+                  className="flex-1 bg-white/5 hover:bg-white/10 text-white rounded-xl py-2.5 text-sm transition-all">
+                  Cancel
+                </button>
+                <button onClick={() => deleteCodeMutation.mutate(deleteCodeConfirm.id)} disabled={deleteCodeMutation.isPending}
+                  className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-xl py-2.5 text-sm font-semibold transition-all">
+                  {deleteCodeMutation.isPending ? "Deleting..." : "Delete"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Toggle Gym Status */}
+      {toggleGymConfirm && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className={`bg-slate-900 border rounded-2xl w-full max-w-sm shadow-2xl ${toggleGymConfirm.newStatus === "suspended" ? "border-red-500/20" : "border-emerald-500/20"}`}>
+            <div className="p-6 text-center space-y-4">
+              <div className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto border ${toggleGymConfirm.newStatus === "suspended" ? "bg-red-500/15 border-red-500/25" : "bg-emerald-500/15 border-emerald-500/25"}`}>
+                {toggleGymConfirm.newStatus === "suspended"
+                  ? <Ban className="w-6 h-6 text-red-400" />
+                  : <CheckCircle className="w-6 h-6 text-emerald-400" />
+                }
+              </div>
+              <div>
+                <h3 className="font-bold text-white text-base capitalize">{toggleGymConfirm.newStatus === "suspended" ? "Suspend" : "Activate"} Gym?</h3>
+                <p className="text-slate-400 text-sm mt-1">
+                  <span className="text-white font-medium">{toggleGymConfirm.gym.name}</span> will be{" "}
+                  {toggleGymConfirm.newStatus === "suspended"
+                    ? "suspended — all logins will be blocked."
+                    : "reactivated — logins will be restored."
+                  }
+                </p>
+              </div>
+              <div className="flex gap-3">
+                <button onClick={() => setToggleGymConfirm(null)}
+                  className="flex-1 bg-white/5 hover:bg-white/10 text-white rounded-xl py-2.5 text-sm transition-all">
+                  Cancel
+                </button>
+                <button
+                  onClick={() => toggleGymMutation.mutate({ id: toggleGymConfirm.gym.id, status: toggleGymConfirm.newStatus })}
+                  disabled={toggleGymMutation.isPending}
+                  className={`flex-1 disabled:opacity-50 text-white rounded-xl py-2.5 text-sm font-semibold transition-all ${toggleGymConfirm.newStatus === "suspended" ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700"}`}>
+                  {toggleGymMutation.isPending ? "Updating..." : toggleGymConfirm.newStatus === "suspended" ? "Suspend" : "Activate"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

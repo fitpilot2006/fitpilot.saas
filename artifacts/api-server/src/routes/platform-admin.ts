@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import {
   db, platformAdminsTable, gymsTable, accessCodesTable,
   gymSubscriptionsTable, membersTable, gymApplicationsTable,
-  gymUsersTable,
+  gymUsersTable, paymentsTable, attendanceTable, workoutPlansTable,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requirePlatformAdmin } from "../middlewares/auth.js";
@@ -250,6 +250,238 @@ router.patch("/gyms/:id/credentials", async (req, res) => {
     const [updated] = await db.update(gymUsersTable).set(updates).where(eq(gymUsersTable.id, owner.id)).returning();
     res.json({ id: updated.id, email: updated.email, role: updated.role });
   } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[credentials]", msg); res.status(500).json({ error: msg }); }
+});
+
+// ── BACKUP & RECOVERY ─────────────────────────────────────────────────────
+
+router.get("/backup/health", async (_req, res) => {
+  try {
+    const [gyms, members, payments, attendance, subscriptions, codes, users, applications] = await Promise.all([
+      db.query.gymsTable.findMany(),
+      db.query.membersTable.findMany(),
+      db.query.paymentsTable.findMany(),
+      db.query.attendanceTable.findMany(),
+      db.query.gymSubscriptionsTable.findMany(),
+      db.query.accessCodesTable.findMany(),
+      db.query.gymUsersTable.findMany(),
+      db.query.gymApplicationsTable.findMany(),
+    ]);
+    res.json({
+      status: "healthy",
+      checkedAt: new Date().toISOString(),
+      tables: {
+        gyms: gyms.length,
+        members: members.length,
+        payments: payments.length,
+        attendance: attendance.length,
+        gym_subscriptions: subscriptions.length,
+        access_codes: codes.length,
+        gym_users: users.length,
+        gym_applications: applications.length,
+      },
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[backup/health]", msg);
+    res.status(500).json({ status: "error", error: msg });
+  }
+});
+
+router.get("/backup/export", async (_req, res) => {
+  try {
+    const [gyms, members, payments, attendance, subscriptions, codes] = await Promise.all([
+      db.query.gymsTable.findMany(),
+      db.query.membersTable.findMany(),
+      db.query.paymentsTable.findMany(),
+      db.query.attendanceTable.findMany(),
+      db.query.gymSubscriptionsTable.findMany(),
+      db.query.accessCodesTable.findMany(),
+    ]);
+    const date = new Date().toISOString().split("T")[0];
+    const backup = { exportedAt: new Date().toISOString(), version: "2.0", gyms, members, payments, attendance, gym_subscriptions: subscriptions, access_codes: codes };
+    res.setHeader("Content-Disposition", `attachment; filename="gymflow-backup-${date}.json"`);
+    res.setHeader("Content-Type", "application/json");
+    res.json(backup);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[backup/export]", msg);
+    res.status(500).json({ error: msg });
+  }
+});
+
+function toCSV(rows: Record<string, unknown>[]): string {
+  if (!rows.length) return "";
+  const headers = Object.keys(rows[0]);
+  const escape = (v: unknown): string => {
+    if (v === null || v === undefined) return "";
+    const s = v instanceof Date ? v.toISOString() : String(v);
+    return s.includes(",") || s.includes('"') || s.includes("\n") ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return [headers.join(","), ...rows.map(r => headers.map(h => escape(r[h])).join(","))].join("\n");
+}
+
+router.get("/backup/export/:table", async (req, res) => {
+  const { table } = req.params;
+  const format = (req.query.format as string) ?? "csv";
+  try {
+    let data: Record<string, unknown>[] = [];
+    switch (table) {
+      case "gyms":          data = (await db.query.gymsTable.findMany()) as unknown as Record<string, unknown>[]; break;
+      case "members":       data = (await db.query.membersTable.findMany()) as unknown as Record<string, unknown>[]; break;
+      case "payments":      data = (await db.query.paymentsTable.findMany()) as unknown as Record<string, unknown>[]; break;
+      case "attendance":    data = (await db.query.attendanceTable.findMany()) as unknown as Record<string, unknown>[]; break;
+      case "subscriptions": data = (await db.query.gymSubscriptionsTable.findMany()) as unknown as Record<string, unknown>[]; break;
+      case "access_codes":  data = (await db.query.accessCodesTable.findMany()) as unknown as Record<string, unknown>[]; break;
+      default: res.status(404).json({ error: "Unknown table" }); return;
+    }
+    const date = new Date().toISOString().split("T")[0];
+    if (format === "json") {
+      res.setHeader("Content-Disposition", `attachment; filename="gymflow-${table}-${date}.json"`);
+      res.setHeader("Content-Type", "application/json");
+      res.json({ exportedAt: new Date().toISOString(), table, count: data.length, data });
+    } else {
+      res.setHeader("Content-Disposition", `attachment; filename="gymflow-${table}-${date}.csv"`);
+      res.setHeader("Content-Type", "text/csv");
+      res.send(toCSV(data));
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[backup/export/:table]", msg);
+    res.status(500).json({ error: msg });
+  }
+});
+
+router.post("/backup/import", async (req, res) => {
+  const summary: Record<string, { inserted: number; skipped: number; errors: string[] }> = {};
+
+  function track(t: string) {
+    if (!summary[t]) summary[t] = { inserted: 0, skipped: 0, errors: [] };
+    return summary[t];
+  }
+
+  try {
+    const data = req.body as {
+      gyms?: Record<string, unknown>[];
+      members?: Record<string, unknown>[];
+      payments?: Record<string, unknown>[];
+      attendance?: Record<string, unknown>[];
+      gym_subscriptions?: Record<string, unknown>[];
+      access_codes?: Record<string, unknown>[];
+    };
+
+    // Access codes (unique: code)
+    for (const row of data.access_codes ?? []) {
+      const t = track("access_codes");
+      try {
+        const result = await db.insert(accessCodesTable).values({
+          code: String(row.code),
+          label: row.label ? String(row.label) : null,
+          active: Boolean(row.active ?? true),
+          used: Boolean(row.used ?? false),
+          usedAt: row.used_at ? new Date(String(row.used_at)) : null,
+          usedByGymId: row.used_by_gym_id ? Number(row.used_by_gym_id) : null,
+        }).onConflictDoNothing().returning();
+        if (result.length) t.inserted++; else t.skipped++;
+      } catch (e) { t.errors.push(String((e as Error).message)); }
+    }
+
+    // Gyms (unique: slug — append suffix if conflict)
+    for (const row of data.gyms ?? []) {
+      const t = track("gyms");
+      try {
+        let slug = String(row.slug ?? "").trim() || String(row.name ?? "gym").toLowerCase().replace(/[^a-z0-9]/g, "-");
+        const existing = await db.query.gymsTable.findFirst({ where: eq(gymsTable.slug, slug) });
+        if (existing) { t.skipped++; continue; }
+        await db.insert(gymsTable).values({
+          name: String(row.name ?? "Imported Gym"),
+          slug,
+          plan: String(row.plan ?? "starter"),
+          status: String(row.status ?? "active"),
+          memberJoinCode: row.member_join_code ? String(row.member_join_code) : null,
+          memberLimit: row.member_limit ? Number(row.member_limit) : null,
+          subscriptionExpiry: row.subscription_expiry ? String(row.subscription_expiry) : null,
+        });
+        t.inserted++;
+      } catch (e) { t.errors.push(String((e as Error).message)); }
+    }
+
+    // Members — insert without original id, require gymId
+    for (const row of data.members ?? []) {
+      const t = track("members");
+      try {
+        const gymId = Number(row.gym_id ?? row.gymId ?? 0);
+        if (!gymId) { t.skipped++; continue; }
+        await db.insert(membersTable).values({
+          gymId,
+          name: String(row.name ?? ""),
+          email: String(row.email ?? ""),
+          phone: String(row.phone ?? ""),
+          membershipType: String(row.membership_type ?? row.membershipType ?? "basic"),
+          membershipExpiry: String(row.membership_expiry ?? row.membershipExpiry ?? new Date().toISOString().split("T")[0]),
+          status: String(row.status ?? "active"),
+          notes: row.notes ? String(row.notes) : null,
+        });
+        t.inserted++;
+      } catch (e) { t.errors.push(String((e as Error).message)); }
+    }
+
+    // Payments — append only
+    for (const row of data.payments ?? []) {
+      const t = track("payments");
+      try {
+        await db.insert(paymentsTable).values({
+          gymId: Number(row.gym_id ?? row.gymId),
+          memberId: Number(row.member_id ?? row.memberId),
+          memberName: String(row.member_name ?? row.memberName ?? ""),
+          amount: String(row.amount ?? "0"),
+          status: String(row.status ?? "pending"),
+          description: row.description ? String(row.description) : null,
+          dueDate: String(row.due_date ?? row.dueDate ?? new Date().toISOString().split("T")[0]),
+        });
+        t.inserted++;
+      } catch (e) { t.errors.push(String((e as Error).message)); }
+    }
+
+    // Attendance — append only
+    for (const row of data.attendance ?? []) {
+      const t = track("attendance");
+      try {
+        await db.insert(attendanceTable).values({
+          gymId: Number(row.gym_id ?? row.gymId),
+          memberId: Number(row.member_id ?? row.memberId),
+          memberName: String(row.member_name ?? row.memberName ?? ""),
+          checkInAt: row.check_in_at ? new Date(String(row.check_in_at)) : new Date(),
+          notes: row.notes ? String(row.notes) : null,
+        });
+        t.inserted++;
+      } catch (e) { t.errors.push(String((e as Error).message)); }
+    }
+
+    // Subscriptions — append only
+    for (const row of data.gym_subscriptions ?? []) {
+      const t = track("gym_subscriptions");
+      try {
+        await db.insert(gymSubscriptionsTable).values({
+          gymId: Number(row.gym_id ?? row.gymId),
+          plan: String(row.plan ?? "starter"),
+          startDate: String(row.start_date ?? row.startDate ?? ""),
+          endDate: String(row.end_date ?? row.endDate ?? ""),
+          status: String(row.status ?? "active"),
+          notes: row.notes ? String(row.notes) : null,
+        });
+        t.inserted++;
+      } catch (e) { t.errors.push(String((e as Error).message)); }
+    }
+
+    const totalInserted = Object.values(summary).reduce((s, v) => s + v.inserted, 0);
+    const totalSkipped = Object.values(summary).reduce((s, v) => s + v.skipped, 0);
+    const totalErrors = Object.values(summary).reduce((s, v) => s + v.errors.length, 0);
+    res.json({ success: totalErrors === 0, totalInserted, totalSkipped, totalErrors, summary });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[backup/import]", msg);
+    res.status(500).json({ error: msg });
+  }
 });
 
 export default router;
