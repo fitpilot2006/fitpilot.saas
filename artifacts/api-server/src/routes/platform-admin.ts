@@ -6,7 +6,7 @@ import {
   gymUsersTable, paymentsTable, attendanceTable, workoutPlansTable,
   brandingTable, notificationSettingsTable,
 } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { requirePlatformAdmin } from "../middlewares/auth.js";
 import { signGymToken, signPlatformAdminToken } from "../lib/jwt.js";
 
@@ -266,15 +266,56 @@ router.patch("/gyms/:id/credentials", async (req, res) => {
   try {
     const gymId = Number(req.params.id);
     const { email, password } = req.body as { email?: string; password?: string };
-    if (!email && !password) { res.status(400).json({ error: "Provide email or password to update" }); return; }
-    const owner = await db.query.gymUsersTable.findFirst({ where: eq(gymUsersTable.gymId, gymId) });
-    if (!owner) { res.status(404).json({ error: "No owner found for this gym" }); return; }
+
+    const newEmail = typeof email === "string" ? email.trim().toLowerCase() : undefined;
+    const newPassword = typeof password === "string" ? password.trim() : undefined;
+
+    if (!newEmail && !newPassword) {
+      res.status(400).json({ error: "Provide at least an email or password to update" });
+      return;
+    }
+
+    // Always target the gym OWNER — filter by role to avoid hitting member accounts
+    const owner = await db.query.gymUsersTable.findFirst({
+      where: and(eq(gymUsersTable.gymId, gymId), eq(gymUsersTable.role, "owner")),
+    });
+    if (!owner) {
+      res.status(404).json({ error: "No owner account found for this gym" });
+      return;
+    }
+
+    // Check for email conflict before attempting the update
+    if (newEmail && newEmail !== owner.email) {
+      const conflict = await db.query.gymUsersTable.findFirst({
+        where: eq(gymUsersTable.email, newEmail),
+      });
+      if (conflict) {
+        res.status(409).json({ error: "That email is already in use by another account" });
+        return;
+      }
+    }
+
     const updates: Partial<typeof gymUsersTable.$inferInsert> = {};
-    if (email) updates.email = email.trim().toLowerCase();
-    if (password) updates.passwordHash = await bcrypt.hash(password, 10);
-    const [updated] = await db.update(gymUsersTable).set(updates).where(eq(gymUsersTable.id, owner.id)).returning();
+    if (newEmail) updates.email = newEmail;
+    if (newPassword) {
+      if (newPassword.length < 6) {
+        res.status(400).json({ error: "Password must be at least 6 characters" });
+        return;
+      }
+      updates.passwordHash = await bcrypt.hash(newPassword, 10);
+    }
+
+    const [updated] = await db.update(gymUsersTable)
+      .set(updates)
+      .where(eq(gymUsersTable.id, owner.id))
+      .returning();
+
     res.json({ id: updated.id, email: updated.email, role: updated.role });
-  } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[credentials]", msg); res.status(500).json({ error: msg }); }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[credentials]", msg);
+    res.status(500).json({ error: msg });
+  }
 });
 
 // ── BACKUP & RECOVERY ─────────────────────────────────────────────────────

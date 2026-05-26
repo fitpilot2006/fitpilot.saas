@@ -1019,7 +1019,7 @@ import {
   brandingTable as brandingTable2,
   notificationSettingsTable
 } from "@workspace/db";
-import { eq as eq8 } from "drizzle-orm";
+import { eq as eq8, and as and6 } from "drizzle-orm";
 init_jwt();
 var router8 = Router8();
 router8.post("/auth/bootstrap", async (req, res) => {
@@ -1341,18 +1341,37 @@ router8.patch("/gyms/:id/credentials", async (req, res) => {
   try {
     const gymId = Number(req.params.id);
     const { email, password } = req.body;
-    if (!email && !password) {
-      res.status(400).json({ error: "Provide email or password to update" });
+    const newEmail = typeof email === "string" ? email.trim().toLowerCase() : void 0;
+    const newPassword = typeof password === "string" ? password.trim() : void 0;
+    if (!newEmail && !newPassword) {
+      res.status(400).json({ error: "Provide at least an email or password to update" });
       return;
     }
-    const owner = await db8.query.gymUsersTable.findFirst({ where: eq8(gymUsersTable2.gymId, gymId) });
+    const owner = await db8.query.gymUsersTable.findFirst({
+      where: and6(eq8(gymUsersTable2.gymId, gymId), eq8(gymUsersTable2.role, "owner"))
+    });
     if (!owner) {
-      res.status(404).json({ error: "No owner found for this gym" });
+      res.status(404).json({ error: "No owner account found for this gym" });
       return;
+    }
+    if (newEmail && newEmail !== owner.email) {
+      const conflict = await db8.query.gymUsersTable.findFirst({
+        where: eq8(gymUsersTable2.email, newEmail)
+      });
+      if (conflict) {
+        res.status(409).json({ error: "That email is already in use by another account" });
+        return;
+      }
     }
     const updates = {};
-    if (email) updates.email = email.trim().toLowerCase();
-    if (password) updates.passwordHash = await bcrypt2.hash(password, 10);
+    if (newEmail) updates.email = newEmail;
+    if (newPassword) {
+      if (newPassword.length < 6) {
+        res.status(400).json({ error: "Password must be at least 6 characters" });
+        return;
+      }
+      updates.passwordHash = await bcrypt2.hash(newPassword, 10);
+    }
     const [updated] = await db8.update(gymUsersTable2).set(updates).where(eq8(gymUsersTable2.id, owner.id)).returning();
     res.json({ id: updated.id, email: updated.email, role: updated.role });
   } catch (err) {
