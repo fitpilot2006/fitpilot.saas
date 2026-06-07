@@ -5,6 +5,7 @@ import Layout from "./components/Layout.js";
 
 // Eagerly loaded — entry points users see first
 import LoginPage from "./pages/LoginPage.js";
+import LandingPage from "./pages/LandingPage.js";
 import SignupGymPage from "./pages/SignupGymPage.js";
 import SignupMemberPage from "./pages/SignupMemberPage.js";
 import TermsPage from "./pages/TermsPage.js";
@@ -118,7 +119,7 @@ export default function App() {
       <Route path="/">
         {() => {
           const token = getToken();
-          if (!token) return <Redirect to="/login" />;
+          if (!token) return <LandingPage />;
           const user = getUser();
           if (user?.role === "member") return <Redirect to="/member-portal" />;
           return <Redirect to="/dashboard" />;
