@@ -56,6 +56,29 @@ router.get("/today", async (req, res) => {
   }
 });
 
+router.get("/me", async (req, res) => {
+  try {
+    const gymId = req.gymId!;
+    const email = req.userEmail!;
+    const member = await db.query.membersTable.findFirst({
+      where: and(eq(membersTable.gymId, gymId), eq(membersTable.email, email)),
+    });
+    if (!member) { res.json([]); return; }
+    const records = await db.query.attendanceTable.findMany({
+      where: and(eq(attendanceTable.gymId, gymId), eq(attendanceTable.memberId, member.id)),
+      orderBy: (t, { desc }) => [desc(t.checkInAt)],
+      limit: 100,
+    });
+    res.json(records.map(r => ({
+      id: r.id, memberId: r.memberId, memberName: r.memberName,
+      checkInAt: r.checkInAt, checkOutAt: r.checkOutAt, notes: r.notes,
+    })));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.post("/", async (req, res) => {
   try {
     const gymId = req.gymId!;

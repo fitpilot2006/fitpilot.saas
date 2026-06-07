@@ -87,6 +87,21 @@ router.post("/", async (req, res) => {
   }
 });
 
+router.get("/me", async (req, res) => {
+  try {
+    const gymId = req.gymId!;
+    const email = req.userEmail!;
+    const member = await db.query.membersTable.findFirst({
+      where: and(eq(membersTable.gymId, gymId), eq(membersTable.email, email)),
+    });
+    if (!member) { res.status(404).json({ error: "Member profile not found" }); return; }
+    res.json(serializeMember(member));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.get("/:id", async (req, res) => {
   try {
     const gymId = req.gymId!;

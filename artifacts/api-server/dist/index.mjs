@@ -205,8 +205,8 @@ router.post("/signup/member", async (req, res) => {
     const expiry = /* @__PURE__ */ new Date();
     expiry.setMonth(expiry.getMonth() + 1);
     const expiryStr = expiry.toISOString().split("T")[0];
-    const { membersTable: membersTable7 } = await import("@workspace/db");
-    await db.insert(membersTable7).values({ gymId: gym.id, name, email, phone: phone || "", membershipType: "basic", membershipExpiry: expiryStr });
+    const { membersTable: membersTable8 } = await import("@workspace/db");
+    await db.insert(membersTable8).values({ gymId: gym.id, name, email, phone: phone || "", membershipType: "basic", membershipExpiry: expiryStr });
     const token = signGymToken({ userId: user.id, gymId: gym.id, email: user.email, role: user.role });
     res.status(201).json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, gymId: gym.id } });
   } catch (err) {
@@ -377,6 +377,23 @@ router2.post("/", async (req, res) => {
     res.status(500).json({ error: "Internal server error" });
   }
 });
+router2.get("/me", async (req, res) => {
+  try {
+    const gymId = req.gymId;
+    const email = req.userEmail;
+    const member = await db2.query.membersTable.findFirst({
+      where: and2(eq2(membersTable.gymId, gymId), eq2(membersTable.email, email))
+    });
+    if (!member) {
+      res.status(404).json({ error: "Member profile not found" });
+      return;
+    }
+    res.json(serializeMember(member));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
 router2.get("/:id", async (req, res) => {
   try {
     const gymId = req.gymId;
@@ -498,6 +515,35 @@ router3.get("/today", async (req, res) => {
     res.status(500).json({ error: "Internal server error" });
   }
 });
+router3.get("/me", async (req, res) => {
+  try {
+    const gymId = req.gymId;
+    const email = req.userEmail;
+    const member = await db3.query.membersTable.findFirst({
+      where: and3(eq3(membersTable2.gymId, gymId), eq3(membersTable2.email, email))
+    });
+    if (!member) {
+      res.json([]);
+      return;
+    }
+    const records = await db3.query.attendanceTable.findMany({
+      where: and3(eq3(attendanceTable.gymId, gymId), eq3(attendanceTable.memberId, member.id)),
+      orderBy: (t, { desc: desc2 }) => [desc2(t.checkInAt)],
+      limit: 100
+    });
+    res.json(records.map((r) => ({
+      id: r.id,
+      memberId: r.memberId,
+      memberName: r.memberName,
+      checkInAt: r.checkInAt,
+      checkOutAt: r.checkOutAt,
+      notes: r.notes
+    })));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
 router3.post("/", async (req, res) => {
   try {
     const gymId = req.gymId;
@@ -536,7 +582,7 @@ var attendance_default = router3;
 
 // src/routes/payments.ts
 import { Router as Router4 } from "express";
-import { db as db4, paymentsTable } from "@workspace/db";
+import { db as db4, paymentsTable, membersTable as membersTable3 } from "@workspace/db";
 import { eq as eq4, and as and4 } from "drizzle-orm";
 var router4 = Router4();
 router4.use(requireAuth);
@@ -574,9 +620,9 @@ router4.post("/", async (req, res) => {
       res.status(400).json({ error: "memberId, amount, dueDate required" });
       return;
     }
-    const { membersTable: membersTable7 } = await import("@workspace/db");
+    const { membersTable: membersTable8 } = await import("@workspace/db");
     const member = await db4.query.membersTable.findFirst({
-      where: and4(eq4(membersTable7.id, Number(memberId)), eq4(membersTable7.gymId, gymId))
+      where: and4(eq4(membersTable8.id, Number(memberId)), eq4(membersTable8.gymId, gymId))
     });
     const memberName = member?.name ?? "Unknown";
     const [payment] = await db4.insert(paymentsTable).values({
@@ -599,6 +645,38 @@ router4.post("/", async (req, res) => {
       paidAt: payment.paidAt,
       createdAt: payment.createdAt
     });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+router4.get("/me", async (req, res) => {
+  try {
+    const gymId = req.gymId;
+    const email = req.userEmail;
+    const member = await db4.query.membersTable.findFirst({
+      where: and4(eq4(membersTable3.gymId, gymId), eq4(membersTable3.email, email))
+    });
+    if (!member) {
+      res.json([]);
+      return;
+    }
+    const payments = await db4.query.paymentsTable.findMany({
+      where: and4(eq4(paymentsTable.gymId, gymId), eq4(paymentsTable.memberId, member.id)),
+      orderBy: (t, { desc: desc2 }) => [desc2(t.createdAt)],
+      limit: 50
+    });
+    res.json(payments.map((p) => ({
+      id: p.id,
+      memberId: p.memberId,
+      memberName: p.memberName,
+      amount: Number(p.amount),
+      status: p.status,
+      description: p.description,
+      dueDate: p.dueDate,
+      paidAt: p.paidAt,
+      createdAt: p.createdAt
+    })));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
@@ -854,7 +932,7 @@ var branding_default = router6;
 
 // src/routes/dashboard.ts
 import { Router as Router7 } from "express";
-import { db as db7, membersTable as membersTable3, attendanceTable as attendanceTable2, paymentsTable as paymentsTable2, workoutPlansTable as workoutPlansTable2, gymsTable as gymsTable3 } from "@workspace/db";
+import { db as db7, membersTable as membersTable4, attendanceTable as attendanceTable2, paymentsTable as paymentsTable2, workoutPlansTable as workoutPlansTable2, gymsTable as gymsTable3 } from "@workspace/db";
 import { eq as eq7, desc } from "drizzle-orm";
 var router7 = Router7();
 router7.use(requireAuth);
@@ -866,7 +944,7 @@ router7.get("/stats", async (req, res) => {
   try {
     const gymId = req.gymId;
     const [members, payments, workoutPlans, gym, allAttendance] = await Promise.all([
-      db7.query.membersTable.findMany({ where: eq7(membersTable3.gymId, gymId) }),
+      db7.query.membersTable.findMany({ where: eq7(membersTable4.gymId, gymId) }),
       db7.query.paymentsTable.findMany({ where: eq7(paymentsTable2.gymId, gymId) }),
       db7.query.workoutPlansTable.findMany({ where: eq7(workoutPlansTable2.gymId, gymId) }),
       db7.query.gymsTable.findFirst({ where: eq7(gymsTable3.id, gymId) }),
@@ -916,7 +994,7 @@ router7.get("/stats", async (req, res) => {
 router7.get("/expiring-memberships", async (req, res) => {
   try {
     const gymId = req.gymId;
-    const members = await db7.query.membersTable.findMany({ where: eq7(membersTable3.gymId, gymId) });
+    const members = await db7.query.membersTable.findMany({ where: eq7(membersTable4.gymId, gymId) });
     const now = /* @__PURE__ */ new Date();
     const in7Days = new Date(now);
     in7Days.setDate(in7Days.getDate() + 7);
@@ -1010,7 +1088,7 @@ import {
   gymsTable as gymsTable4,
   accessCodesTable as accessCodesTable2,
   gymSubscriptionsTable,
-  membersTable as membersTable4,
+  membersTable as membersTable5,
   gymApplicationsTable,
   gymUsersTable as gymUsersTable2,
   paymentsTable as paymentsTable3,
@@ -1070,7 +1148,7 @@ router8.get("/gyms", async (req, res) => {
   try {
     const gyms = await db8.query.gymsTable.findMany({ orderBy: (t, { desc: desc2 }) => [desc2(t.createdAt)] });
     const result = await Promise.all(gyms.map(async (g) => {
-      const members = await db8.query.membersTable.findMany({ where: eq8(membersTable4.gymId, g.id) });
+      const members = await db8.query.membersTable.findMany({ where: eq8(membersTable5.gymId, g.id) });
       const activeSub = await db8.query.gymSubscriptionsTable.findFirst({
         where: eq8(gymSubscriptionsTable.gymId, g.id),
         orderBy: (t, { desc: desc2 }) => [desc2(t.createdAt)]
@@ -1324,7 +1402,7 @@ router8.delete("/gyms/:id", async (req, res) => {
     await db8.delete(attendanceTable3).where(eq8(attendanceTable3.gymId, gymId));
     await db8.delete(paymentsTable3).where(eq8(paymentsTable3.gymId, gymId));
     await db8.delete(workoutPlansTable3).where(eq8(workoutPlansTable3.gymId, gymId));
-    await db8.delete(membersTable4).where(eq8(membersTable4.gymId, gymId));
+    await db8.delete(membersTable5).where(eq8(membersTable5.gymId, gymId));
     await db8.delete(gymSubscriptionsTable).where(eq8(gymSubscriptionsTable.gymId, gymId));
     await db8.delete(gymUsersTable2).where(eq8(gymUsersTable2.gymId, gymId));
     await db8.delete(brandingTable2).where(eq8(brandingTable2.gymId, gymId));
@@ -1553,7 +1631,7 @@ router8.post("/backup/import", async (req, res) => {
           t.skipped++;
           continue;
         }
-        await db8.insert(membersTable4).values({
+        await db8.insert(membersTable5).values({
           gymId,
           name: String(row.name ?? ""),
           email: String(row.email ?? ""),
@@ -1763,7 +1841,7 @@ var gym_applications_default = router11;
 
 // src/routes/ai-workout.ts
 import { Router as Router12 } from "express";
-import { db as db11, aiWorkoutPlansTable, membersTable as membersTable5 } from "@workspace/db";
+import { db as db11, aiWorkoutPlansTable, membersTable as membersTable6 } from "@workspace/db";
 import { eq as eq10, and as and7 } from "drizzle-orm";
 var router12 = Router12();
 router12.use(requireAuth);
@@ -1959,7 +2037,7 @@ router12.post("/", async (req, res) => {
       return;
     }
     const member = await db11.query.membersTable.findFirst({
-      where: and7(eq10(membersTable5.id, Number(memberId)), eq10(membersTable5.gymId, gymId))
+      where: and7(eq10(membersTable6.id, Number(memberId)), eq10(membersTable6.gymId, gymId))
     });
     if (!member) {
       res.status(404).json({ error: "Member not found" });
@@ -1969,6 +2047,59 @@ router12.post("/", async (req, res) => {
       gymId,
       memberId: Number(memberId),
       memberName: memberName ?? member.name,
+      age: age ? Number(age) : null,
+      gender: gender ?? null,
+      weightVal: weight ? String(weight) : null,
+      heightVal: height ? String(height) : null,
+      fitnessLevel: fitnessLevel ?? null,
+      goal: goal ?? null,
+      trainingDays: trainingDays ? Number(trainingDays) : null,
+      plan
+    }).returning();
+    res.status(201).json(saved);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+router12.get("/me", async (req, res) => {
+  try {
+    const gymId = req.gymId;
+    const email = req.userEmail;
+    const member = await db11.query.membersTable.findFirst({
+      where: and7(eq10(membersTable6.gymId, gymId), eq10(membersTable6.email, email))
+    });
+    if (!member) {
+      res.json([]);
+      return;
+    }
+    const plans = await db11.select().from(aiWorkoutPlansTable).where(and7(eq10(aiWorkoutPlansTable.gymId, gymId), eq10(aiWorkoutPlansTable.memberId, member.id))).orderBy(aiWorkoutPlansTable.createdAt);
+    res.json(plans.reverse());
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+router12.post("/me", async (req, res) => {
+  try {
+    const gymId = req.gymId;
+    const email = req.userEmail;
+    const member = await db11.query.membersTable.findFirst({
+      where: and7(eq10(membersTable6.gymId, gymId), eq10(membersTable6.email, email))
+    });
+    if (!member) {
+      res.status(404).json({ error: "Member not found" });
+      return;
+    }
+    const { age, gender, weight, height, fitnessLevel, goal, trainingDays, plan } = req.body;
+    if (!plan) {
+      res.status(400).json({ error: "plan is required" });
+      return;
+    }
+    const [saved] = await db11.insert(aiWorkoutPlansTable).values({
+      gymId,
+      memberId: member.id,
+      memberName: member.name,
       age: age ? Number(age) : null,
       gender: gender ?? null,
       weightVal: weight ? String(weight) : null,
@@ -2016,7 +2147,7 @@ var ai_workout_default = router12;
 
 // src/routes/ai-diet.ts
 import { Router as Router13 } from "express";
-import { db as db12, aiDietPlansTable, membersTable as membersTable6 } from "@workspace/db";
+import { db as db12, aiDietPlansTable, membersTable as membersTable7 } from "@workspace/db";
 import { eq as eq11, and as and8 } from "drizzle-orm";
 var router13 = Router13();
 router13.use(requireAuth);
@@ -2298,7 +2429,7 @@ router13.post("/", async (req, res) => {
       return;
     }
     const member = await db12.query.membersTable.findFirst({
-      where: and8(eq11(membersTable6.id, Number(memberId)), eq11(membersTable6.gymId, gymId))
+      where: and8(eq11(membersTable7.id, Number(memberId)), eq11(membersTable7.gymId, gymId))
     });
     if (!member) {
       res.status(404).json({ error: "Member not found" });
@@ -2308,6 +2439,57 @@ router13.post("/", async (req, res) => {
       gymId,
       memberId: Number(memberId),
       memberName: memberName ?? member.name,
+      age: age ? Number(age) : null,
+      gender: gender ?? null,
+      weightVal: weight ? String(weight) : null,
+      heightVal: height ? String(height) : null,
+      goal: goal ?? null,
+      plan
+    }).returning();
+    res.status(201).json(saved);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+router13.get("/me", async (req, res) => {
+  try {
+    const gymId = req.gymId;
+    const email = req.userEmail;
+    const member = await db12.query.membersTable.findFirst({
+      where: and8(eq11(membersTable7.gymId, gymId), eq11(membersTable7.email, email))
+    });
+    if (!member) {
+      res.json([]);
+      return;
+    }
+    const plans = await db12.select().from(aiDietPlansTable).where(and8(eq11(aiDietPlansTable.gymId, gymId), eq11(aiDietPlansTable.memberId, member.id))).orderBy(aiDietPlansTable.createdAt);
+    res.json(plans.reverse());
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+router13.post("/me", async (req, res) => {
+  try {
+    const gymId = req.gymId;
+    const email = req.userEmail;
+    const member = await db12.query.membersTable.findFirst({
+      where: and8(eq11(membersTable7.gymId, gymId), eq11(membersTable7.email, email))
+    });
+    if (!member) {
+      res.status(404).json({ error: "Member not found" });
+      return;
+    }
+    const { age, gender, weight, height, goal, plan } = req.body;
+    if (!plan) {
+      res.status(400).json({ error: "plan is required" });
+      return;
+    }
+    const [saved] = await db12.insert(aiDietPlansTable).values({
+      gymId,
+      memberId: member.id,
+      memberName: member.name,
       age: age ? Number(age) : null,
       gender: gender ?? null,
       weightVal: weight ? String(weight) : null,

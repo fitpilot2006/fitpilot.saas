@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, paymentsTable } from "@workspace/db";
+import { db, paymentsTable, membersTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth.js";
 
@@ -57,6 +57,30 @@ router.post("/", async (req, res) => {
       amount: Number(payment.amount), status: payment.status, description: payment.description,
       dueDate: payment.dueDate, paidAt: payment.paidAt, createdAt: payment.createdAt,
     });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/me", async (req, res) => {
+  try {
+    const gymId = req.gymId!;
+    const email = req.userEmail!;
+    const member = await db.query.membersTable.findFirst({
+      where: and(eq(membersTable.gymId, gymId), eq(membersTable.email, email)),
+    });
+    if (!member) { res.json([]); return; }
+    const payments = await db.query.paymentsTable.findMany({
+      where: and(eq(paymentsTable.gymId, gymId), eq(paymentsTable.memberId, member.id)),
+      orderBy: (t, { desc }) => [desc(t.createdAt)],
+      limit: 50,
+    });
+    res.json(payments.map(p => ({
+      id: p.id, memberId: p.memberId, memberName: p.memberName,
+      amount: Number(p.amount), status: p.status, description: p.description,
+      dueDate: p.dueDate, paidAt: p.paidAt, createdAt: p.createdAt,
+    })));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });

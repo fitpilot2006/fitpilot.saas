@@ -316,6 +316,47 @@ router.post("/", async (req, res) => {
   }
 });
 
+router.get("/me", async (req, res) => {
+  try {
+    const gymId = req.gymId!;
+    const email = req.userEmail!;
+    const member = await db.query.membersTable.findFirst({
+      where: and(eq(membersTable.gymId, gymId), eq(membersTable.email, email)),
+    });
+    if (!member) { res.json([]); return; }
+    const plans = await db.select().from(aiDietPlansTable)
+      .where(and(eq(aiDietPlansTable.gymId, gymId), eq(aiDietPlansTable.memberId, member.id)))
+      .orderBy(aiDietPlansTable.createdAt);
+    res.json(plans.reverse());
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/me", async (req, res) => {
+  try {
+    const gymId = req.gymId!;
+    const email = req.userEmail!;
+    const member = await db.query.membersTable.findFirst({
+      where: and(eq(membersTable.gymId, gymId), eq(membersTable.email, email)),
+    });
+    if (!member) { res.status(404).json({ error: "Member not found" }); return; }
+    const { age, gender, weight, height, goal, plan } = req.body;
+    if (!plan) { res.status(400).json({ error: "plan is required" }); return; }
+    const [saved] = await db.insert(aiDietPlansTable).values({
+      gymId, memberId: member.id, memberName: member.name,
+      age: age ? Number(age) : null, gender: gender ?? null,
+      weightVal: weight ? String(weight) : null, heightVal: height ? String(height) : null,
+      goal: goal ?? null, plan,
+    }).returning();
+    res.status(201).json(saved);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.get("/:id", async (req, res) => {
   try {
     const gymId = req.gymId!;

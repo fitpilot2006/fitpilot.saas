@@ -236,6 +236,51 @@ router.post("/", async (req, res) => {
   }
 });
 
+// GET /me — list saved plans for current member
+router.get("/me", async (req, res) => {
+  try {
+    const gymId = req.gymId!;
+    const email = req.userEmail!;
+    const member = await db.query.membersTable.findFirst({
+      where: and(eq(membersTable.gymId, gymId), eq(membersTable.email, email)),
+    });
+    if (!member) { res.json([]); return; }
+    const plans = await db.select().from(aiWorkoutPlansTable)
+      .where(and(eq(aiWorkoutPlansTable.gymId, gymId), eq(aiWorkoutPlansTable.memberId, member.id)))
+      .orderBy(aiWorkoutPlansTable.createdAt);
+    res.json(plans.reverse());
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// POST /me — save a plan for the current authenticated member
+router.post("/me", async (req, res) => {
+  try {
+    const gymId = req.gymId!;
+    const email = req.userEmail!;
+    const member = await db.query.membersTable.findFirst({
+      where: and(eq(membersTable.gymId, gymId), eq(membersTable.email, email)),
+    });
+    if (!member) { res.status(404).json({ error: "Member not found" }); return; }
+    const { age, gender, weight, height, fitnessLevel, goal, trainingDays, plan } = req.body;
+    if (!plan) { res.status(400).json({ error: "plan is required" }); return; }
+    const [saved] = await db.insert(aiWorkoutPlansTable).values({
+      gymId, memberId: member.id, memberName: member.name,
+      age: age ? Number(age) : null, gender: gender ?? null,
+      weightVal: weight ? String(weight) : null, heightVal: height ? String(height) : null,
+      fitnessLevel: fitnessLevel ?? null, goal: goal ?? null,
+      trainingDays: trainingDays ? Number(trainingDays) : null,
+      plan,
+    }).returning();
+    res.status(201).json(saved);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 // GET /:id — get a specific plan
 router.get("/:id", async (req, res) => {
   try {

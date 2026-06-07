@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Route, Switch, Redirect } from "wouter";
 import { getToken, getPaToken, getUser } from "./lib/auth.js";
 import Layout from "./components/Layout.js";
+import ErrorBoundary from "./components/ErrorBoundary.js";
 
 // Eagerly loaded — entry points users see first
 import LoginPage from "./pages/LoginPage.js";
@@ -80,6 +81,7 @@ function GymPage({ component: Component }: { component: React.ComponentType }) {
 
 export default function App() {
   return (
+    <ErrorBoundary>
     <Switch>
       <Route path="/login" component={LoginPage} />
       <Route path="/signup/gym" component={SignupGymPage} />
@@ -147,5 +149,6 @@ export default function App() {
         }}
       </Route>
     </Switch>
+    </ErrorBoundary>
   );
 }
