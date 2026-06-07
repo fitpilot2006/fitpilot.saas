@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { Dumbbell, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 const LAST_UPDATED = "May 21, 2026";
 
@@ -8,10 +8,8 @@ export default function PrivacyPage() {
     <div className="min-h-screen bg-[#0a0a0f] text-white">
       <div className="max-w-3xl mx-auto px-4 py-12">
         <div className="flex items-center gap-3 mb-10">
-          <div className="w-9 h-9 bg-red-600 rounded-xl flex items-center justify-center flex-shrink-0">
-            <Dumbbell className="w-5 h-5 text-white" />
-          </div>
-          <span className="font-black text-xl text-white">GymFlow HQ</span>
+          <img src="/fitpilot-logo.png" alt="FitPilot" className="h-9 w-auto" />
+          <span className="font-black text-xl text-white">FitPilot</span>
         </div>
 
         <Link href="/login"
@@ -25,7 +23,7 @@ export default function PrivacyPage() {
             <h1 className="text-2xl font-bold text-white mb-2">Privacy Policy</h1>
             <p className="text-sm text-slate-400">Last updated: {LAST_UPDATED}</p>
             <p className="text-sm text-slate-400 mt-2">
-              GymFlow HQ is committed to protecting your personal information. This Privacy Policy explains how we collect, use, disclose, and safeguard your data when you use our platform.
+              FitPilot is committed to protecting your personal information. This Privacy Policy explains how we collect, use, disclose, and safeguard your data when you use our platform.
             </p>
           </div>
 
@@ -53,13 +51,13 @@ export default function PrivacyPage() {
             <ul>
               <li><strong className="text-slate-300">Service Providers:</strong> Trusted third-party services that assist us in operating our platform (hosting, database, analytics) under strict confidentiality agreements.</li>
               <li><strong className="text-slate-300">Legal Requirements:</strong> When required by law, court order, or government authority.</li>
-              <li><strong className="text-slate-300">Safety:</strong> When we believe disclosure is necessary to protect the rights, property, or safety of GymFlow HQ, our users, or others.</li>
+              <li><strong className="text-slate-300">Safety:</strong> When we believe disclosure is necessary to protect the rights, property, or safety of FitPilot, our users, or others.</li>
               <li><strong className="text-slate-300">Business Transfers:</strong> In connection with a merger, acquisition, or sale of assets, with notice provided to affected users.</li>
             </ul>
           </Section>
 
           <Section title="4. Multi-Tenant Data Isolation">
-            <p>GymFlow HQ is a multi-tenant platform. Each gym's data is strictly isolated — gym owners and staff can only access data belonging to their own gym. Gym members can only view their own profile and membership details. Platform administrators have oversight access for operational purposes.</p>
+            <p>FitPilot is a multi-tenant platform. Each gym's data is strictly isolated — gym owners and staff can only access data belonging to their own gym. Gym members can only view their own profile and membership details. Platform administrators have oversight access for operational purposes.</p>
           </Section>
 
           <Section title="5. Data Security">
@@ -79,7 +77,7 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="7. Cookies and Tracking">
-            <p>GymFlow HQ uses minimal client-side storage (localStorage) for authentication tokens only. We do not use advertising cookies or track users across third-party websites. We may use basic analytics to understand platform usage patterns in aggregate, anonymized form.</p>
+            <p>FitPilot uses minimal client-side storage (localStorage) for authentication tokens only. We do not use advertising cookies or track users across third-party websites. We may use basic analytics to understand platform usage patterns in aggregate, anonymized form.</p>
           </Section>
 
           <Section title="8. Your Rights">
@@ -96,7 +94,7 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="9. Children's Privacy">
-            <p>The GymFlow HQ platform is not intended for use by children under the age of 13. We do not knowingly collect personal information from children under 13. If you believe we have inadvertently collected such information, please contact us immediately and we will take steps to delete it.</p>
+            <p>The FitPilot platform is not intended for use by children under the age of 13. We do not knowingly collect personal information from children under 13. If you believe we have inadvertently collected such information, please contact us immediately and we will take steps to delete it.</p>
           </Section>
 
           <Section title="10. International Data Transfers">
@@ -110,8 +108,8 @@ export default function PrivacyPage() {
           <Section title="12. Contact Us">
             <p>If you have questions, concerns, or requests regarding this Privacy Policy or our data practices, please contact us:</p>
             <ul>
-              <li>Email: <span className="text-slate-300">privacy@gymflowhq.com</span></li>
-              <li>Platform: GymFlow HQ Support</li>
+              <li>Email: <span className="text-slate-300">fitpilot.saas@gmail.com</span></li>
+              <li>Platform: FitPilot Support</li>
             </ul>
           </Section>
         </div>
@@ -121,7 +119,7 @@ export default function PrivacyPage() {
           <span>·</span>
           <Link href="/login" className="hover:text-slate-300 transition-colors">Sign In</Link>
           <span>·</span>
-          <span>© 2026 GymFlow HQ</span>
+          <span>© 2026 FitPilot. All rights reserved.</span>
         </div>
       </div>
     </div>

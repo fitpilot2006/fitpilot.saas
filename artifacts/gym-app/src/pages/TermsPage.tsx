@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { Dumbbell, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 const LAST_UPDATED = "May 21, 2026";
 
@@ -8,10 +8,8 @@ export default function TermsPage() {
     <div className="min-h-screen bg-[#0a0a0f] text-white">
       <div className="max-w-3xl mx-auto px-4 py-12">
         <div className="flex items-center gap-3 mb-10">
-          <div className="w-9 h-9 bg-red-600 rounded-xl flex items-center justify-center flex-shrink-0">
-            <Dumbbell className="w-5 h-5 text-white" />
-          </div>
-          <span className="font-black text-xl text-white">GymFlow HQ</span>
+          <img src="/fitpilot-logo.png" alt="FitPilot" className="h-9 w-auto" />
+          <span className="font-black text-xl text-white">FitPilot</span>
         </div>
 
         <Link href="/login"
@@ -27,11 +25,11 @@ export default function TermsPage() {
           </div>
 
           <Section title="1. Acceptance of Terms">
-            <p>By accessing or using GymFlow HQ ("the Service"), you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use the Service. These Terms apply to all users including gym owners, staff members, and gym members.</p>
+            <p>By accessing or using FitPilot ("the Service"), you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use the Service. These Terms apply to all users including gym owners, staff members, and gym members.</p>
           </Section>
 
           <Section title="2. Description of Service">
-            <p>GymFlow HQ is a multi-tenant Software-as-a-Service (SaaS) gym management platform that enables gym owners to manage memberships, attendance, payments, workout plans, and staff. Access to the platform is granted upon approval and issuance of a valid access code.</p>
+            <p>FitPilot is a multi-tenant Software-as-a-Service (SaaS) gym management platform that enables gym owners to manage memberships, attendance, payments, workout plans, and staff. Access to the platform is granted upon approval and issuance of a valid access code.</p>
           </Section>
 
           <Section title="3. Account Registration">
@@ -39,7 +37,7 @@ export default function TermsPage() {
               <li>You must provide accurate and complete information when creating an account.</li>
               <li>You are responsible for maintaining the confidentiality of your login credentials.</li>
               <li>You agree to notify us immediately of any unauthorized use of your account.</li>
-              <li>Gym owner accounts require a valid access code issued by GymFlow HQ administrators.</li>
+              <li>Gym owner accounts require a valid access code issued by FitPilot administrators.</li>
               <li>You must be at least 18 years of age to create a gym owner or staff account.</li>
             </ul>
           </Section>
@@ -58,7 +56,7 @@ export default function TermsPage() {
           </Section>
 
           <Section title="5. Subscription and Billing">
-            <p>Access to GymFlow HQ is provided on a subscription basis. By subscribing:</p>
+            <p>Access to FitPilot is provided on a subscription basis. By subscribing:</p>
             <ul>
               <li>You authorize us to charge your payment method on a recurring basis for the selected plan.</li>
               <li>Subscription fees are non-refundable except where required by applicable law.</li>
@@ -74,7 +72,7 @@ export default function TermsPage() {
           </Section>
 
           <Section title="7. Intellectual Property">
-            <p>The Service and its original content, features, and functionality are owned by GymFlow HQ and are protected by international copyright, trademark, and other intellectual property laws. You may not copy, modify, distribute, or create derivative works from any part of the Service without prior written consent.</p>
+            <p>The Service and its original content, features, and functionality are owned by FitPilot and are protected by international copyright, trademark, and other intellectual property laws. You may not copy, modify, distribute, or create derivative works from any part of the Service without prior written consent.</p>
           </Section>
 
           <Section title="8. Termination">
@@ -82,11 +80,11 @@ export default function TermsPage() {
           </Section>
 
           <Section title="9. Disclaimers and Limitation of Liability">
-            <p>The Service is provided on an "AS IS" and "AS AVAILABLE" basis without warranties of any kind. To the maximum extent permitted by law, GymFlow HQ shall not be liable for any indirect, incidental, special, consequential, or punitive damages, including but not limited to loss of profits, data, or goodwill, arising from your use of or inability to use the Service.</p>
+            <p>The Service is provided on an "AS IS" and "AS AVAILABLE" basis without warranties of any kind. To the maximum extent permitted by law, FitPilot shall not be liable for any indirect, incidental, special, consequential, or punitive damages, including but not limited to loss of profits, data, or goodwill, arising from your use of or inability to use the Service.</p>
           </Section>
 
           <Section title="10. Indemnification">
-            <p>You agree to defend, indemnify, and hold harmless GymFlow HQ and its officers, directors, employees, and agents from any claims, liabilities, damages, losses, or expenses arising out of or related to your use of the Service, your violation of these Terms, or your violation of any third party's rights.</p>
+            <p>You agree to defend, indemnify, and hold harmless FitPilot and its officers, directors, employees, and agents from any claims, liabilities, damages, losses, or expenses arising out of or related to your use of the Service, your violation of these Terms, or your violation of any third party's rights.</p>
           </Section>
 
           <Section title="11. Changes to Terms">
@@ -100,8 +98,8 @@ export default function TermsPage() {
           <Section title="13. Contact Us">
             <p>If you have any questions about these Terms of Service, please contact us:</p>
             <ul>
-              <li>Email: <span className="text-slate-300">legal@gymflowhq.com</span></li>
-              <li>Platform: GymFlow HQ Support</li>
+              <li>Email: <span className="text-slate-300">fitpilot.saas@gmail.com</span></li>
+              <li>Platform: FitPilot Support</li>
             </ul>
           </Section>
         </div>
@@ -111,7 +109,7 @@ export default function TermsPage() {
           <span>·</span>
           <Link href="/login" className="hover:text-slate-300 transition-colors">Sign In</Link>
           <span>·</span>
-          <span>© 2026 GymFlow HQ</span>
+          <span>© 2026 FitPilot. All rights reserved.</span>
         </div>
       </div>
     </div>

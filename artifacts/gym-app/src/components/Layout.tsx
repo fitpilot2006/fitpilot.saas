@@ -56,7 +56,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const primary = branding?.primaryColor ?? "#dc2626";
   const sidebarBg = branding?.sidebarColor ?? "#0a0005";
   const mainBg = branding?.secondaryColor ?? "#0d0005";
-  const gymName = branding?.gymName ?? "GymFlow HQ";
+  const gymName = branding?.gymName ?? "My Gym";
 
   useEffect(() => {
     const root = document.documentElement;
@@ -331,7 +331,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <span>·</span>
             <Link href="/privacy" className="hover:text-white/50 transition-colors">Privacy Policy</Link>
             <span>·</span>
-            <span>© 2026 GymFlow HQ</span>
+            <span>© 2026 FitPilot. All rights reserved.</span>
           </footer>
         </main>
       </div>

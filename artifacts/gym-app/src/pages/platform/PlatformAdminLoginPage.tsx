@@ -39,8 +39,9 @@ export default function PlatformAdminLoginPage() {
         style={{ backgroundImage: "linear-gradient(white 1px, transparent 1px), linear-gradient(90deg, white 1px, transparent 1px)", backgroundSize: "40px 40px" }} />
 
       <div className="w-full max-w-sm relative z-10">
-        {/* Icon */}
+        {/* FitPilot brand + Icon */}
         <div className="flex flex-col items-center gap-3 mb-10">
+          <img src="/fitpilot-logo.png" alt="FitPilot" className="h-12 w-auto mb-1 opacity-70" />
           <div className="w-16 h-16 bg-violet-600 rounded-2xl flex items-center justify-center shadow-2xl shadow-violet-600/40 ring-1 ring-violet-500/30">
             <Shield className="text-white w-8 h-8" />
           </div>

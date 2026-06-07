@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
-  Dumbbell, Eye, EyeOff, ArrowLeft,
+  Eye, EyeOff, ArrowLeft,
   Send, ChevronRight, CheckCircle, X,
 } from "lucide-react";
 import { setAuth } from "../lib/auth.js";
@@ -102,14 +102,8 @@ export default function SignupGymPage() {
 
       <div className="w-full max-w-md relative z-10">
         {/* Logo */}
-        <div className="flex items-center justify-center gap-3 mb-8">
-          <div className="w-12 h-12 bg-red-600 rounded-2xl flex items-center justify-center shadow-2xl shadow-red-600/40 ring-1 ring-red-500/30">
-            <Dumbbell className="text-white w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-black text-white leading-tight tracking-tight">GymFlow HQ</h1>
-            <p className="text-xs text-white/25 font-medium tracking-widest uppercase mt-0.5">Management Platform</p>
-          </div>
+        <div className="flex items-center justify-center mb-8">
+          <img src="/fitpilot-logo.png" alt="FitPilot" className="h-16 w-auto" />
         </div>
 
         {/* ── REGISTER VIEW ── */}

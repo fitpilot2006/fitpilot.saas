@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Dumbbell, Eye, EyeOff, ChevronRight, Building2, User, ArrowLeft, Zap } from "lucide-react";
+import { Eye, EyeOff, ChevronRight, Building2, User, ArrowLeft } from "lucide-react";
 import { setAuth } from "../lib/auth.js";
 import { api } from "../lib/api.js";
 
@@ -48,14 +48,8 @@ export default function LoginPage() {
 
       <div className="w-full max-w-md relative z-10">
         {/* Logo */}
-        <div className="flex items-center justify-center gap-3 mb-10">
-          <div className="w-13 h-13 bg-red-600 rounded-2xl flex items-center justify-center shadow-2xl shadow-red-600/40 ring-1 ring-red-500/30">
-            <Dumbbell className="text-white w-7 h-7" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-black text-white leading-tight tracking-tight">GymFlow HQ</h1>
-            <p className="text-xs text-white/30 font-medium tracking-widest uppercase mt-0.5">Management Platform</p>
-          </div>
+        <div className="flex items-center justify-center mb-10">
+          <img src="/fitpilot-logo.png" alt="FitPilot" className="h-20 w-auto" />
         </div>
 
         {/* CHOOSE MODE */}
@@ -238,10 +232,7 @@ export default function LoginPage() {
         )}
 
         <div className="mt-8 text-center">
-          <div className="flex items-center justify-center gap-1.5 text-xs text-white/15">
-            <Zap className="w-3 h-3" />
-            <span>Powered by GymFlow HQ</span>
-          </div>
+          <p className="text-xs text-white/15">Powered by FitPilot</p>
         </div>
       </div>
     </div>
