@@ -10,3 +10,5 @@ export * from "./platform-admins";
 export * from "./gym-subscriptions";
 export * from "./notification-settings";
 export * from "./gym-applications";
+export * from "./ai-workout-plans";
+export * from "./ai-diet-plans";

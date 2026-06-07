@@ -23,6 +23,8 @@ const NotificationsPage    = lazy(() => import("./pages/NotificationsPage.js"));
 const MemberPortalPage     = lazy(() => import("./pages/MemberPortalPage.js"));
 const PlatformAdminLoginPage  = lazy(() => import("./pages/platform/PlatformAdminLoginPage.js"));
 const PlatformAdminDashboard  = lazy(() => import("./pages/platform/PlatformAdminDashboard.js"));
+const AIWorkoutPage           = lazy(() => import("./pages/AIWorkoutPage.js"));
+const AIDietPage              = lazy(() => import("./pages/AIDietPage.js"));
 
 function PageFallback() {
   return (
@@ -134,6 +136,8 @@ export default function App() {
       <Route path="/staff"><GymPage component={StaffPage} /></Route>
       <Route path="/branding"><GymPage component={BrandingPage} /></Route>
       <Route path="/alerts"><GymPage component={NotificationsPage} /></Route>
+      <Route path="/ai-workout"><GymPage component={AIWorkoutPage} /></Route>
+      <Route path="/ai-diet"><GymPage component={AIDietPage} /></Route>
 
       <Route>
         {() => {

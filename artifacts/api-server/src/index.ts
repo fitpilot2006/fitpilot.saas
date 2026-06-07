@@ -13,6 +13,8 @@ import platformAdminRouter from "./routes/platform-admin.js";
 import notificationsRouter from "./routes/notifications.js";
 import uploadRouter from "./routes/upload.js";
 import gymApplicationsRouter from "./routes/gym-applications.js";
+import aiWorkoutRouter from "./routes/ai-workout.js";
+import aiDietRouter from "./routes/ai-diet.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -53,6 +55,8 @@ app.use("/api/platform-admin", platformAdminRouter);
 app.use("/api/notifications", notificationsRouter);
 app.use("/api/upload", uploadRouter);
 app.use("/api/gym-applications", gymApplicationsRouter);
+app.use("/api/ai-workout", aiWorkoutRouter);
+app.use("/api/ai-diet", aiDietRouter);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({ error: "Not found" });

@@ -3,7 +3,7 @@ import { clearAuth, getUser, getImpersonating, clearImpersonating } from "../lib
 import {
   LayoutDashboard, Users, Calendar, CreditCard, Dumbbell, Palette,
   LogOut, Menu, X, Bell, Zap,
-  AlertTriangle, CheckCircle, Shield,
+  AlertTriangle, CheckCircle, Shield, Brain, Salad,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -18,6 +18,8 @@ const navItems = [
   { href: "/staff", label: "Staff Panel", icon: Zap },
   { href: "/branding", label: "Branding Studio", icon: Palette },
   { href: "/alerts", label: "Alerts", icon: Bell },
+  { href: "/ai-workout", label: "AI Workout", icon: Brain },
+  { href: "/ai-diet", label: "AI Diet Planner", icon: Salad },
 ];
 
 interface DashboardStats { pendingPayments: number; expiredMembers: number; }
