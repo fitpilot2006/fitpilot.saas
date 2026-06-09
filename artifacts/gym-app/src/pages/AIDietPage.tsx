@@ -4,6 +4,7 @@ import {
   Salad, Droplets, Target, Loader2, Save, RotateCcw,
   Trash2, ChevronDown, ChevronUp, User, Calendar,
   AlertCircle, CheckCircle2, Zap, Flame, Wheat, Fish,
+  Activity, Leaf,
 } from "lucide-react";
 import { api } from "../lib/api.js";
 
@@ -15,7 +16,8 @@ interface FoodItem { food: string; amount: string; calories: number; protein: nu
 interface Meal { name: string; time: string; calories: number; protein: number; items: FoodItem[]; }
 interface GeneratedDietPlan {
   dailyCalories: number; protein: number; carbs: number; fats: number;
-  hydration: string; breakfast: Meal; lunch: Meal; dinner: Meal; snacks: Meal;
+  hydration: string; bmi?: number; dietaryPreference?: string; activityLevel?: string;
+  breakfast: Meal; lunch: Meal; dinner: Meal; snacks: Meal;
   notes: string; tips: string[];
 }
 interface SavedDietPlan {
@@ -33,6 +35,21 @@ const GOALS = [
   { value: "general_fitness", label: "General Fitness", color: "text-emerald-400", bg: "bg-emerald-500/10 border-emerald-500/20" },
 ];
 
+const ACTIVITY_LEVELS = [
+  { value: "sedentary",         label: "Sedentary",         desc: "Little or no exercise" },
+  { value: "lightly_active",    label: "Lightly Active",    desc: "1–3 days/week" },
+  { value: "moderately_active", label: "Moderately Active", desc: "3–5 days/week" },
+  { value: "very_active",       label: "Very Active",       desc: "6–7 days/week" },
+  { value: "extra_active",      label: "Extra Active",      desc: "Athlete / 2× daily" },
+];
+
+const DIETARY_PREFS = [
+  { value: "standard",    label: "Standard",    desc: "All foods",             color: "text-white/70" },
+  { value: "halal",       label: "Halal",        desc: "Halal certified",       color: "text-emerald-400" },
+  { value: "vegetarian",  label: "Vegetarian",  desc: "No meat or fish",       color: "text-lime-400" },
+  { value: "vegan",       label: "Vegan",        desc: "No animal products",    color: "text-green-400" },
+];
+
 const MEAL_ICONS: Record<string, React.ReactNode> = {
   Breakfast: <span className="text-lg">🌅</span>,
   Lunch:     <span className="text-lg">☀️</span>,
@@ -42,6 +59,7 @@ const MEAL_ICONS: Record<string, React.ReactNode> = {
 
 const defaultForm = {
   memberId: "", age: "", gender: "male", weight: "", height: "", goal: "general_fitness",
+  activityLevel: "moderately_active", dietaryPreference: "standard",
 };
 
 function goalLabel(g: string) { return GOALS.find(x => x.value === g)?.label ?? g; }
@@ -163,6 +181,7 @@ export default function AIDietPage() {
     mutationFn: (body: typeof form) => api.post<{ plan: GeneratedDietPlan }>("/ai-diet/generate", {
       age: Number(body.age), gender: body.gender,
       weight: body.weight, height: body.height, goal: body.goal,
+      activityLevel: body.activityLevel, dietaryPreference: body.dietaryPreference,
     }),
     onSuccess: ({ plan }) => {
       setGenerated(plan);
@@ -200,6 +219,8 @@ export default function AIDietPage() {
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm(f => ({ ...f, [k]: e.target.value }));
 
+  const prefColor = DIETARY_PREFS.find(p => p.value === form.dietaryPreference)?.color ?? "text-white/70";
+
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       {/* Header */}
@@ -210,7 +231,7 @@ export default function AIDietPage() {
         </div>
         <div>
           <h1 className="text-xl font-bold text-white">AI Diet Planner</h1>
-          <p className="text-xs text-white/40 mt-0.5">Generate science-backed nutrition plans tailored to your members' goals</p>
+          <p className="text-xs text-white/40 mt-0.5">Generate science-backed nutrition plans tailored to your members' goals and dietary needs</p>
         </div>
       </div>
 
@@ -261,6 +282,44 @@ export default function AIDietPage() {
           </div>
         </div>
 
+        {/* Activity Level */}
+        <div className="space-y-2">
+          <label className="text-xs text-white/50 font-medium flex items-center gap-1.5"><Activity className="w-3.5 h-3.5" /> Activity Level *</label>
+          <div className="flex flex-wrap gap-2">
+            {ACTIVITY_LEVELS.map(l => (
+              <button key={l.value}
+                onClick={() => setForm(f => ({ ...f, activityLevel: l.value }))}
+                className={`px-3 py-2 rounded-xl text-xs font-medium border transition-all ${
+                  form.activityLevel === l.value
+                    ? "border-[var(--gym-primary)] bg-[var(--gym-primary)]/20 text-white"
+                    : "border-white/10 bg-white/3 text-white/50 hover:border-white/20 hover:text-white/70"
+                }`}>
+                {l.label} <span className="opacity-60">· {l.desc}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Dietary Preference */}
+        <div className="space-y-2">
+          <label className="text-xs text-white/50 font-medium flex items-center gap-1.5"><Leaf className="w-3.5 h-3.5" /> Dietary Preference *</label>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {DIETARY_PREFS.map(p => (
+              <button key={p.value}
+                onClick={() => setForm(f => ({ ...f, dietaryPreference: p.value }))}
+                className={`px-3 py-3 rounded-xl text-sm font-medium border transition-all text-left ${
+                  form.dietaryPreference === p.value
+                    ? `border-current bg-white/8 ${p.color}`
+                    : "border-white/10 bg-white/3 text-white/50 hover:border-white/20 hover:text-white/70"
+                }`}>
+                <Leaf className="w-4 h-4 mb-1 opacity-60" />
+                <p className="font-semibold">{p.label}</p>
+                <p className="text-[10px] opacity-60 mt-0.5">{p.desc}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* Goal */}
         <div className="space-y-2">
           <label className="text-xs text-white/50 font-medium">Goal *</label>
@@ -306,7 +365,29 @@ export default function AIDietPage() {
                 <Salad className="w-4 h-4" style={{ color: "var(--gym-primary)" }} />
                 <span className="text-sm font-bold text-white">Your Generated Diet Plan</span>
               </div>
-              <span className={`text-xs font-medium ${goalColor(form.goal)}`}>{goalLabel(form.goal)}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`text-xs font-medium ${goalColor(form.goal)}`}>{goalLabel(form.goal)}</span>
+                {generated.dietaryPreference && (
+                  <>
+                    <span className="text-xs text-white/30">·</span>
+                    <span className={`text-xs font-medium flex items-center gap-1 ${prefColor}`}>
+                      <Leaf className="w-3 h-3" />{generated.dietaryPreference}
+                    </span>
+                  </>
+                )}
+                {generated.activityLevel && (
+                  <>
+                    <span className="text-xs text-white/30">·</span>
+                    <span className="text-xs text-white/50">{generated.activityLevel}</span>
+                  </>
+                )}
+                {generated.bmi && (
+                  <>
+                    <span className="text-xs text-white/30">·</span>
+                    <span className="text-xs text-white/50">BMI {generated.bmi}</span>
+                  </>
+                )}
+              </div>
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
@@ -440,6 +521,12 @@ export default function AIDietPage() {
                               <span className="text-xs text-white/50 flex items-center gap-1"><Flame className="w-3 h-3 text-orange-400" />{planData.dailyCalories} kcal</span>
                               <span className="text-xs text-white/30">·</span>
                               <span className="text-xs text-blue-400">{planData.protein}g protein</span>
+                              {planData.dietaryPreference && (
+                                <>
+                                  <span className="text-xs text-white/30">·</span>
+                                  <span className="text-xs text-emerald-400 flex items-center gap-0.5"><Leaf className="w-3 h-3" />{planData.dietaryPreference}</span>
+                                </>
+                              )}
                             </>
                           )}
                           <span className="text-xs text-white/20">·</span>

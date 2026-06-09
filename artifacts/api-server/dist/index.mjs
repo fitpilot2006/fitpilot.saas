@@ -1771,42 +1771,150 @@ import { db as db11, aiWorkoutPlansTable, membersTable as membersTable6 } from "
 import { eq as eq10, and as and7 } from "drizzle-orm";
 var router12 = Router12();
 router12.use(requireAuth);
-var EXERCISE_DB = {
+var WEEK_THEMES = [
+  {
+    theme: "Adaptation & Foundation",
+    focus: "Master movement patterns and build your base",
+    progressionNote: "Focus on perfect form and full range of motion. Record your starting weights \u2014 these are your baseline numbers."
+  },
+  {
+    theme: "Volume Building",
+    focus: "Increase total training volume to drive hypertrophy",
+    progressionNote: "Add one extra set per compound exercise. Aim for the upper rep range. You should be slightly more fatigued by end of session."
+  },
+  {
+    theme: "Intensity Phase",
+    focus: "Heavier loads, maximum muscle recruitment",
+    progressionNote: "Increase load by 5\u201310% vs Week 1. You will do fewer reps but with more weight \u2014 this is the growth stimulus."
+  },
+  {
+    theme: "Peak Performance",
+    focus: "Maximum output \u2014 test your new strength baseline",
+    progressionNote: "This is your peak week. Push for personal bests on main compound lifts. Log every rep \u2014 you'll use these as Week 1 numbers next cycle."
+  }
+];
+function weekProtocol(goal, weekIdx, level) {
+  const adv = level === "advanced" ? 1 : 0;
+  const table = {
+    weight_loss: { sets: [3, 3, 4, 4], reps: ["12\u201315", "15\u201320", "10\u201312", "12\u201315"], rest: ["45 sec", "45 sec", "30 sec", "30 sec"] },
+    muscle_gain: { sets: [3, 4, 4, 5], reps: ["10\u201312", "10\u201312", "8\u201310", "6\u20138"], rest: ["60 sec", "60 sec", "75 sec", "90 sec"] },
+    strength: { sets: [4, 4, 5, 5], reps: ["6\u20138", "6\u20138", "4\u20136", "3\u20135"], rest: ["2 min", "2 min", "2.5 min", "3 min"] },
+    general_fitness: { sets: [3, 3, 4, 4], reps: ["10\u201312", "12\u201315", "10\u201312", "8\u201312"], rest: ["60 sec", "60 sec", "60 sec", "75 sec"] }
+  };
+  const t = table[goal] ?? table.general_fitness;
+  const w = Math.min(weekIdx, 3);
+  return { sets: t.sets[w] + adv, reps: t.reps[w], rest: t.rest[w] };
+}
+var GYM_EXERCISES = {
   chest: [
-    ["Barbell Bench Press", "Incline Dumbbell Press", "Cable Crossover", "Push-ups", "Dips", "Chest Fly"],
-    ["Incline Barbell Press", "Decline Push-ups", "Pec Deck Machine", "Dumbbell Pullover"]
+    ["Barbell Bench Press", "Incline Dumbbell Press", "Cable Chest Fly"],
+    ["Dumbbell Bench Press", "Incline Barbell Press", "Pec Deck Machine"],
+    ["Low-Incline Barbell Press", "Weighted Chest Dips", "Cable Crossover"],
+    ["Barbell Bench Press (heavy)", "Decline Dumbbell Press", "High-to-Low Cable Fly"]
   ],
   back: [
-    ["Pull-ups", "Barbell Row", "Seated Cable Row", "Lat Pulldown", "Single-Arm Dumbbell Row"],
-    ["T-Bar Row", "Chest-Supported Row", "Face Pulls", "Straight-Arm Pulldown"]
+    ["Pull-Ups", "Barbell Row", "Lat Pulldown"],
+    ["Seated Cable Row", "T-Bar Row", "Single-Arm DB Row"],
+    ["Chest-Supported Row", "Pendlay Row", "Straight-Arm Pulldown"],
+    ["Weighted Pull-Ups", "Heavy Barbell Row", "Face Pulls"]
   ],
   legs: [
-    ["Barbell Squat", "Leg Press", "Romanian Deadlift", "Leg Curl", "Leg Extension", "Calf Raises", "Walking Lunges"],
-    ["Bulgarian Split Squat", "Hack Squat", "Sumo Deadlift", "Glute Bridge", "Step-Ups"]
+    ["Barbell Back Squat", "Leg Press", "Romanian Deadlift", "Leg Curl"],
+    ["Bulgarian Split Squat", "Hack Squat", "Sumo Deadlift", "Leg Extension"],
+    ["Front Squat", "Leg Press (heavy)", "Nordic Curl", "Walking Lunges"],
+    ["Barbell Squat (PR attempt)", "Hack Squat (heavy)", "Romanian Deadlift (heavy)", "Calf Raises"]
   ],
   shoulders: [
-    ["Overhead Press", "Lateral Raise", "Front Raise", "Rear Delt Fly", "Shrugs"],
-    ["Arnold Press", "Cable Lateral Raise", "Upright Row", "Face Pulls"]
+    ["Overhead Press", "Lateral Raise", "Rear Delt Fly"],
+    ["Arnold Press", "Cable Lateral Raise", "Upright Row"],
+    ["Seated DB Press", "Bent-Over Lateral Raise", "Face Pulls"],
+    ["Military Press (heavy)", "Lateral Raise Drop Set", "Rear Delt Machine"]
   ],
   triceps: [
-    ["Tricep Pushdown", "Overhead Tricep Extension", "Skull Crushers", "Close-Grip Bench"],
-    ["Cable Kickback", "Diamond Push-ups", "Dips"]
+    ["Tricep Pushdown", "Overhead Tricep Extension", "Skull Crushers"],
+    ["Close-Grip Bench Press", "Cable Kickback", "Tricep Dips"],
+    ["Overhead Cable Extension", "Diamond Push-Ups", "Single-Arm Pushdown"],
+    ["Weighted Dips", "EZ-Bar Skull Crusher", "Rope Pushdown Drop Set"]
   ],
   biceps: [
-    ["Barbell Curl", "Hammer Curl", "Incline Dumbbell Curl", "Cable Curl"],
-    ["Preacher Curl", "Concentration Curl", "Reverse Curl"]
+    ["Barbell Curl", "Hammer Curl", "Incline DB Curl"],
+    ["Preacher Curl", "Cable Curl", "Concentration Curl"],
+    ["EZ-Bar Curl", "Reverse Curl", "Cross-Body Hammer Curl"],
+    ["Barbell Curl (heavy)", "Cable Rope Hammer Curl", "21s Barbell Curl"]
   ],
   core: [
-    ["Plank", "Crunches", "Leg Raises", "Russian Twists", "Cable Crunch"],
-    ["Ab Rollout", "Hanging Knee Raises", "Bicycle Crunches", "Side Plank"]
+    ["Plank", "Crunches", "Leg Raises"],
+    ["Ab Rollout", "Hanging Knee Raises", "Russian Twists"],
+    ["Cable Crunch", "Bicycle Crunches", "Side Plank"],
+    ["Weighted Plank", "Hanging Leg Raise", "Dragon Flag Progression"]
   ],
   cardio: [
-    ["Treadmill Intervals (1 min fast / 1 min walk \xD7 10)", "Jump Rope 3\xD73min", "Cycling 20 min"],
-    ["HIIT Circuit: Burpees/Box Jumps/Mountain Climbers (30s each \xD7 4)"]
+    ["Treadmill HIIT: 1 min sprint / 1 min walk \xD7 10"],
+    ["Rowing Machine: 20 min moderate pace, build each 5 min"],
+    ["Stationary Bike Intervals: 30s hard / 30s easy \xD7 12"],
+    ["Jump Rope Circuit: 3 \xD7 3 min with 1 min rest"]
   ],
   fullbody: [
-    ["Deadlift", "Barbell Squat", "Bench Press", "Pull-ups", "Overhead Press"],
-    ["Romanian Deadlift", "Front Squat", "Incline Press", "Pendlay Row", "Push Press"]
+    ["Deadlift", "Barbell Back Squat", "Bench Press", "Pull-Ups", "Overhead Press"],
+    ["Romanian Deadlift", "Front Squat", "Incline Press", "Pendlay Row", "Push Press"],
+    ["Sumo Deadlift", "Goblet Squat", "DB Bench Press", "Lat Pulldown", "Arnold Press"],
+    ["Deadlift (PR attempt)", "Squat (PR attempt)", "Push Press", "Weighted Pull-Ups", "Dips"]
+  ]
+};
+var HOME_EXERCISES = {
+  chest: [
+    ["Push-Ups", "Wide Push-Ups", "Diamond Push-Ups"],
+    ["Decline Push-Ups", "Archer Push-Ups", "Slow-Tempo Push-Ups (4-0-4)"],
+    ["Explosive Clap Push-Ups", "Staggered Push-Ups", "One-Arm Assisted Push-Ups"],
+    ["Push-Up Circuit: Wide + Diamond + Regular", "Plyo Push-Ups", "Pseudo Planche Push-Ups"]
+  ],
+  back: [
+    ["Superman Holds", "Bird-Dog", "Reverse Snow Angels"],
+    ["Doorframe Pull-Ups", "Bodyweight Row (table)", "Good Mornings"],
+    ["Band Row", "Renegade Row", "Resistance Band Pull-Apart"],
+    ["Weighted Pull-Ups (backpack)", "Single-Arm DB Row", "Band Face Pulls"]
+  ],
+  legs: [
+    ["Air Squat", "Reverse Lunges", "Glute Bridge", "Calf Raises"],
+    ["Bulgarian Split Squat", "Step-Ups", "Single-Leg Glute Bridge", "Wall Sit"],
+    ["Jump Squats", "Walking Lunges", "Nordic Curl", "Pistol Squat Progression"],
+    ["Weighted Goblet Squat", "Explosive Split Jumps", "Nordic Curl (3\xD75)", "Pistol Squats"]
+  ],
+  shoulders: [
+    ["Pike Push-Ups", "Band Lateral Raise", "Band Front Raise"],
+    ["Handstand Wall Hold", "Band Arnold Press", "Band Rear Delt Fly"],
+    ["Decline Pike Push-Ups", "Band Upright Row", "Band Face Pulls"],
+    ["Handstand Push-Up Progression", "Band Overhead Press", "Band Pull-Apart Circuit"]
+  ],
+  triceps: [
+    ["Chair Dips", "Diamond Push-Ups", "Close-Grip Push-Ups"],
+    ["Bench Dips", "Band Overhead Extension", "Band Kickback"],
+    ["Weighted Bench Dips", "Tricep Push-Ups", "Band Pushdown"],
+    ["Heavy Bench Dips", "Diamond Drop Set", "Banded Pushdown (slow)"]
+  ],
+  biceps: [
+    ["Band Bicep Curl", "Band Hammer Curl", "Towel Curl"],
+    ["Concentration Curl (band)", "Reverse Curl (band)", "Isometric Hold 30 sec"],
+    ["DB Curl (if available)", "Band Preacher Curl", "21s (band)"],
+    ["DB Curl (heavy)", "Band Hammer Curl Drop Set", "Slow-Tempo Curl 4-1-4"]
+  ],
+  core: [
+    ["Plank", "Crunches", "Leg Raises"],
+    ["Mountain Climbers", "Bicycle Crunches", "Reverse Crunch"],
+    ["V-Ups", "Side Plank", "Hollow Body Hold"],
+    ["Dragon Flag Progression", "L-Sit Hold", "Ab Wheel Rollout"]
+  ],
+  cardio: [
+    ["HIIT: Jumping Jacks + Burpees (30s on / 30s off \xD7 10)"],
+    ["Jump Rope Circuit: 3 \xD7 3 min"],
+    ["Bodyweight HIIT: Squat Jumps / Mountain Climbers / Burpees, 4 rounds"],
+    ["Tabata Sprint: 20s max effort / 10s rest \xD7 8"]
+  ],
+  fullbody: [
+    ["Burpees", "Air Squat", "Push-Ups", "Reverse Lunges", "Plank"],
+    ["Squat-to-Press (band)", "Inchworm Walk-Out", "Push-Ups", "Glute Bridge March", "Bear Crawl"],
+    ["Jump Squats", "Push-Ups", "Band Row", "Mountain Climbers", "Single-Leg Deadlift"],
+    ["Explosive Burpees", "Pistol Squat Progression", "Plyometric Push-Ups", "Band Pull Circuit", "Dragon Flag"]
   ]
 };
 var SPLITS = {
@@ -1815,15 +1923,15 @@ var SPLITS = {
     { focus: "Full Body B", groups: ["fullbody", "core"] }
   ],
   3: [
-    { focus: "Push (Chest / Shoulders / Triceps)", groups: ["chest", "shoulders", "triceps"] },
-    { focus: "Pull (Back / Biceps)", groups: ["back", "biceps", "core"] },
-    { focus: "Legs", groups: ["legs", "core"] }
+    { focus: "Push \u2013 Chest, Shoulders & Triceps", groups: ["chest", "shoulders", "triceps"] },
+    { focus: "Pull \u2013 Back & Biceps", groups: ["back", "biceps", "core"] },
+    { focus: "Legs & Core", groups: ["legs", "core"] }
   ],
   4: [
     { focus: "Upper A \u2013 Chest & Back", groups: ["chest", "back", "core"] },
-    { focus: "Lower A \u2013 Quads & Calves", groups: ["legs", "core"] },
+    { focus: "Lower A \u2013 Quads & Glutes", groups: ["legs", "core"] },
     { focus: "Upper B \u2013 Shoulders & Arms", groups: ["shoulders", "triceps", "biceps"] },
-    { focus: "Lower B \u2013 Hamstrings & Glutes", groups: ["legs", "core"] }
+    { focus: "Lower B \u2013 Hamstrings & Calves", groups: ["legs", "core"] }
   ],
   5: [
     { focus: "Chest & Triceps", groups: ["chest", "triceps"] },
@@ -1836,108 +1944,155 @@ var SPLITS = {
     { focus: "Push A \u2013 Chest Focus", groups: ["chest", "shoulders", "triceps"] },
     { focus: "Pull A \u2013 Back Emphasis", groups: ["back", "biceps"] },
     { focus: "Legs A \u2013 Quad Drive", groups: ["legs", "core"] },
-    { focus: "Push B \u2013 Shoulders Focus", groups: ["shoulders", "chest", "triceps"] },
-    { focus: "Pull B \u2013 Biceps Emphasis", groups: ["back", "biceps", "core"] },
+    { focus: "Push B \u2013 Shoulder Focus", groups: ["shoulders", "chest", "triceps"] },
+    { focus: "Pull B \u2013 Biceps & Core", groups: ["back", "biceps", "core"] },
     { focus: "Legs B \u2013 Posterior Chain", groups: ["legs", "core"] }
   ]
 };
-function protocol(goal, level) {
-  const isAdv = level === "advanced";
-  if (goal === "weight_loss") return { sets: 3, reps: "12\u201315", rest: "45 sec" };
-  if (goal === "muscle_gain") return { sets: isAdv ? 5 : 4, reps: "8\u201312", rest: "60\u201390 sec" };
-  if (goal === "strength") return { sets: 5, reps: "3\u20135", rest: "2\u20133 min" };
-  return { sets: 3, reps: "10\u201312", rest: "60 sec" };
+var DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+var INJURY_FILTERS = [
+  {
+    keywords: ["shoulder", "rotator", "ac joint"],
+    blocked: ["overhead press", "arnold press", "front raise", "military press", "upright row", "behind neck", "shoulder press", "pike push-up", "handstand"]
+  },
+  {
+    keywords: ["knee", "patella", "meniscus"],
+    blocked: ["squat", "lunge", "leg press", "hack squat", "step-up", "split squat", "pistol", "jump squat", "split jump"]
+  },
+  {
+    keywords: ["lower back", "lumbar", "disc"],
+    blocked: ["deadlift", "barbell row", "good morning", "pendlay", "sumo deadlift", "nordic curl"]
+  },
+  {
+    keywords: ["wrist", "carpal"],
+    blocked: ["barbell bench", "barbell curl", "push-up", "skull crusher", "clean", "snatch"]
+  },
+  {
+    keywords: ["elbow", "tennis elbow", "golfer"],
+    blocked: ["skull crusher", "overhead extension", "close-grip bench", "preacher curl", "reverse curl"]
+  }
+];
+function isBlocked(exerciseName, injuries) {
+  const injLower = injuries.toLowerCase();
+  const exLower = exerciseName.toLowerCase();
+  for (const filter of INJURY_FILTERS) {
+    if (filter.keywords.some((k) => injLower.includes(k))) {
+      if (filter.blocked.some((b) => exLower.includes(b))) return true;
+    }
+  }
+  return false;
 }
-function pickExercises(groups, goal, level, variant) {
-  const proto = protocol(goal, level);
-  const v = variant % 2;
+function pickExercises(groups, goal, level, weekIdx, location, injuries) {
+  const proto = weekProtocol(goal, weekIdx, level);
+  const pool = location === "gym" ? GYM_EXERCISES : HOME_EXERCISES;
   const exs = [];
   for (const g of groups) {
-    const pool = EXERCISE_DB[g];
-    if (!pool) continue;
-    const list = pool[v] ?? pool[0];
+    const variants = pool[g];
+    if (!variants) continue;
+    const weekVariant = variants[weekIdx] ?? variants[0];
     const count = g === "core" ? 2 : g === "cardio" ? 1 : g === "fullbody" ? 5 : 3;
-    for (let i = 0; i < Math.min(count, list.length); i++) {
+    const allowed = weekVariant.filter((name) => !isBlocked(name, injuries));
+    for (let i = 0; i < Math.min(count, allowed.length); i++) {
+      const name = allowed[i];
       exs.push({
-        name: list[i],
+        name,
         sets: g === "cardio" ? 1 : proto.sets,
-        reps: g === "cardio" ? "See notes" : proto.reps,
-        rest: g === "core" ? "30 sec" : proto.rest,
-        notes: g === "cardio" ? list[i] : i === 0 ? "Focus on controlled form throughout all reps" : "Full range of motion"
+        reps: g === "cardio" ? "See notes" : g === "core" ? "12\u201320" : proto.reps,
+        rest: g === "cardio" ? "\u2014" : g === "core" ? "30 sec" : proto.rest,
+        notes: g === "cardio" ? name : i === 0 ? "Control the eccentric (lowering) phase \u2014 2\u20133 seconds down" : "Full range of motion; pause briefly at the peak contraction"
       });
     }
   }
   return exs;
 }
-var DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-function generateWorkoutPlan(params) {
-  const { fitnessLevel, goal, trainingDays } = params;
+function getTrainingIndices(days) {
+  if (days <= 3) return Array.from({ length: days }, (_, i) => i * Math.floor(7 / days));
+  if (days === 4) return [0, 1, 3, 4];
+  if (days === 5) return [0, 1, 2, 3, 5];
+  return [0, 1, 2, 3, 4, 5];
+}
+function buildWeekSchedule(params) {
+  const { fitnessLevel, goal, trainingDays, location, injuries, weekIdx } = params;
   const days = Math.min(Math.max(trainingDays, 2), 6);
   const split = SPLITS[days] ?? SPLITS[3];
-  const allDays = [...DAYS];
-  const restDays = allDays.length - days;
-  const trainingDayIndices = [];
-  if (days <= 3) {
-    for (let i = 0; i < days; i++) trainingDayIndices.push(i * Math.floor(7 / days));
-  } else if (days === 4) {
-    trainingDayIndices.push(0, 1, 3, 4);
-  } else if (days === 5) {
-    trainingDayIndices.push(0, 1, 2, 3, 5);
-  } else {
-    trainingDayIndices.push(0, 1, 2, 3, 4, 5);
-  }
-  const weeklySchedule = [];
+  const trainingIndices = getTrainingIndices(days);
+  const schedule = [];
   let splitIdx = 0;
   for (let d = 0; d < 7; d++) {
-    if (trainingDayIndices.includes(d)) {
+    if (trainingIndices.includes(d)) {
       const s = split[splitIdx % split.length];
-      weeklySchedule.push({
+      schedule.push({
         day: DAYS[d],
         focus: s.focus,
         type: s.groups.includes("cardio") ? "cardio" : "strength",
-        exercises: pickExercises(s.groups, goal, fitnessLevel, splitIdx)
+        exercises: pickExercises(s.groups, goal, fitnessLevel, weekIdx, location, injuries)
       });
       splitIdx++;
     } else {
-      weeklySchedule.push({
-        day: DAYS[d],
-        focus: "Rest & Recovery",
-        type: "rest",
-        exercises: []
-      });
+      schedule.push({ day: DAYS[d], focus: "Rest & Active Recovery", type: "rest", exercises: [] });
     }
   }
+  return schedule;
+}
+function generate4WeekPlan(params) {
+  const { fitnessLevel, goal, trainingDays } = params;
+  const location = params.location ?? "gym";
+  const injuries = params.injuries ?? "";
+  const days = Math.min(Math.max(trainingDays, 2), 6);
+  const weeks = WEEK_THEMES.map((theme, weekIdx) => ({
+    week: weekIdx + 1,
+    theme: theme.theme,
+    focus: theme.focus,
+    progressionNote: theme.progressionNote,
+    schedule: buildWeekSchedule({ fitnessLevel, goal, trainingDays: days, location, injuries, weekIdx })
+  }));
   const notes = {
-    weight_loss: "Combine with a caloric deficit of 400\u2013500 kcal/day. Keep rest periods short to maintain elevated heart rate. Add 20\u201330 min steady-state cardio on rest days if desired.",
-    muscle_gain: "Ensure you eat in a slight caloric surplus (250\u2013500 kcal). Track progressive overload \u2014 aim to add weight or a rep each session. Prioritise sleep for recovery.",
-    strength: "Focus on heavy compound lifts. Warm up thoroughly with sub-maximal sets before working sets. Log all weights and aim to break PRs monthly.",
-    general_fitness: "Keep intensity moderate. Listen to your body and prioritise consistency over intensity. Aim for 7\u20139 hours of sleep per night."
+    weight_loss: "Combine with a caloric deficit of 400\u2013500 kcal/day. Keep rest periods short to maintain elevated heart rate. Add 20 min steady-state cardio on rest days for accelerated fat loss.",
+    muscle_gain: "Eat in a slight caloric surplus (250\u2013400 kcal). Track progressive overload every week \u2014 aim to add weight or reps each session. Prioritise 7\u20139 hours sleep for maximum recovery.",
+    strength: "Focus on heavy compound lifts. Warm up thoroughly with sub-maximal sets. Log all weights and aim to beat personal records by Week 4.",
+    general_fitness: "Keep intensity moderate and consistent. Listen to your body. Aim for 7\u20139 hours of sleep. Consistency over 4 weeks beats any single heroic effort."
   };
   const tips = {
-    weight_loss: "Eat high-protein foods to preserve muscle during the cut \u2014 target 1.8\u20132.2 g/kg of body weight.",
-    muscle_gain: "Don't skip carbohydrates \u2014 they fuel your workouts. Aim for 4\u20136 g/kg of body weight from quality carb sources.",
-    strength: "Creatine monohydrate (3\u20135 g/day) is the most evidence-backed supplement for strength gains.",
-    general_fitness: "Stay hydrated \u2014 drink at least 35 ml per kg of body weight daily."
+    weight_loss: "Target 1.8\u20132.2 g of protein per kg of bodyweight to preserve muscle on the cut. Eat high-volume, low-calorie foods (vegetables, lean protein) to stay satiated.",
+    muscle_gain: "Don't skip carbohydrates \u2014 they fuel your workouts and drive muscle recovery. Aim for 4\u20136 g/kg from quality sources: oats, rice, sweet potato, fruit.",
+    strength: "Creatine monohydrate (3\u20135 g/day) is the most evidence-backed supplement for strength gains. Take it consistently regardless of training days.",
+    general_fitness: "Stay hydrated \u2014 drink at least 35 ml per kg of bodyweight daily. Add ~500 ml for every hour of training."
   };
+  const injuryNotes = injuries ? `Injury notes: Based on "${injuries}", certain high-risk exercises have been excluded. If any movement causes pain, stop immediately and consult a physiotherapist.` : void 0;
   return {
     goal,
     fitnessLevel,
     trainingDays: days,
-    weeklySchedule,
-    warmup: "5\u201310 min light cardio (treadmill or bike) + dynamic stretching: leg swings, arm circles, hip rotations, inchworms \xD7 2 rounds.",
-    cooldown: "5 min static stretching \u2014 hold each stretch 30\u201345 sec: quad stretch, hamstring stretch, chest opener, shoulder cross-body, pigeon pose.",
-    trainingNotes: notes[goal] ?? notes.general_fitness,
-    nutritionTip: tips[goal] ?? tips.general_fitness
+    location,
+    weeks,
+    warmup: "5\u201310 min light cardio (treadmill jog or bike) + dynamic mobility: leg swings \xD7 10, arm circles \xD7 15, hip circles \xD7 10, inchworms \xD7 5, world's greatest stretch \xD7 5 per side.",
+    cooldown: "5 min of static stretching: quad stretch 30 sec, hamstring stretch 30 sec, chest opener 30 sec, shoulder cross-body 30 sec, pigeon pose or figure-4 stretch 45 sec per side.",
+    recoveryGuide: "Rest days are growth days. Prioritise 7\u20139 hrs sleep. Light walking, foam rolling, or gentle yoga accelerates recovery without adding fatigue. Avoid training the same muscle group on consecutive days.",
+    nutritionTip: tips[goal] ?? tips.general_fitness,
+    injuryNotes,
+    weeklySchedule: weeks[0].schedule,
+    trainingNotes: notes[goal] ?? notes.general_fitness
   };
 }
 router12.post("/generate", async (req, res) => {
   try {
-    const { age, gender, weight, height, fitnessLevel, goal, trainingDays } = req.body;
+    const { age, gender, weight, height, fitnessLevel, goal, trainingDays, location, equipment, injuries } = req.body;
     if (!age || !gender || !fitnessLevel || !goal || !trainingDays) {
       res.status(400).json({ error: "Missing required fields" });
       return;
     }
-    const plan = generateWorkoutPlan({ age: Number(age), gender, weight: String(weight), height: String(height), fitnessLevel, goal, trainingDays: Number(trainingDays) });
+    const plan = generate4WeekPlan({
+      age: Number(age),
+      gender,
+      weight: String(weight ?? ""),
+      height: String(height ?? ""),
+      fitnessLevel,
+      goal,
+      trainingDays: Number(trainingDays),
+      location: location ?? "gym",
+      equipment: equipment ?? "full_gym",
+      injuries: injuries ?? ""
+    });
     res.json({ plan });
   } catch (err) {
     console.error(err);
@@ -1946,8 +2101,7 @@ router12.post("/generate", async (req, res) => {
 });
 router12.get("/", async (req, res) => {
   try {
-    const gymId = req.gymId;
-    const plans = await db11.select().from(aiWorkoutPlansTable).where(eq10(aiWorkoutPlansTable.gymId, gymId)).orderBy(aiWorkoutPlansTable.createdAt);
+    const plans = await db11.select().from(aiWorkoutPlansTable).where(eq10(aiWorkoutPlansTable.gymId, req.gymId));
     res.json(plans.reverse());
   } catch (err) {
     console.error(err);
@@ -1989,13 +2143,12 @@ router12.post("/", async (req, res) => {
 router12.get("/me", async (req, res) => {
   try {
     const gymId = req.gymId;
-    const email = req.userEmail;
-    const [member] = await db11.select().from(membersTable6).where(and7(eq10(membersTable6.gymId, gymId), eq10(membersTable6.email, email))).limit(1);
+    const [member] = await db11.select().from(membersTable6).where(and7(eq10(membersTable6.gymId, gymId), eq10(membersTable6.email, req.userEmail))).limit(1);
     if (!member) {
       res.json([]);
       return;
     }
-    const plans = await db11.select().from(aiWorkoutPlansTable).where(and7(eq10(aiWorkoutPlansTable.gymId, gymId), eq10(aiWorkoutPlansTable.memberId, member.id))).orderBy(aiWorkoutPlansTable.createdAt);
+    const plans = await db11.select().from(aiWorkoutPlansTable).where(and7(eq10(aiWorkoutPlansTable.gymId, gymId), eq10(aiWorkoutPlansTable.memberId, member.id)));
     res.json(plans.reverse());
   } catch (err) {
     console.error(err);
@@ -2005,8 +2158,7 @@ router12.get("/me", async (req, res) => {
 router12.post("/me", async (req, res) => {
   try {
     const gymId = req.gymId;
-    const email = req.userEmail;
-    const [member] = await db11.select().from(membersTable6).where(and7(eq10(membersTable6.gymId, gymId), eq10(membersTable6.email, email))).limit(1);
+    const [member] = await db11.select().from(membersTable6).where(and7(eq10(membersTable6.gymId, gymId), eq10(membersTable6.email, req.userEmail))).limit(1);
     if (!member) {
       res.status(404).json({ error: "Member not found" });
       return;
@@ -2037,9 +2189,7 @@ router12.post("/me", async (req, res) => {
 });
 router12.get("/:id", async (req, res) => {
   try {
-    const gymId = req.gymId;
-    const id = Number(req.params.id);
-    const [plan] = await db11.select().from(aiWorkoutPlansTable).where(and7(eq10(aiWorkoutPlansTable.id, id), eq10(aiWorkoutPlansTable.gymId, gymId))).limit(1);
+    const [plan] = await db11.select().from(aiWorkoutPlansTable).where(and7(eq10(aiWorkoutPlansTable.id, Number(req.params.id)), eq10(aiWorkoutPlansTable.gymId, req.gymId))).limit(1);
     if (!plan) {
       res.status(404).json({ error: "Not found" });
       return;
@@ -2052,9 +2202,7 @@ router12.get("/:id", async (req, res) => {
 });
 router12.delete("/:id", async (req, res) => {
   try {
-    const gymId = req.gymId;
-    const id = Number(req.params.id);
-    await db11.delete(aiWorkoutPlansTable).where(and7(eq10(aiWorkoutPlansTable.id, id), eq10(aiWorkoutPlansTable.gymId, gymId)));
+    await db11.delete(aiWorkoutPlansTable).where(and7(eq10(aiWorkoutPlansTable.id, Number(req.params.id)), eq10(aiWorkoutPlansTable.gymId, req.gymId)));
     res.status(204).end();
   } catch (err) {
     console.error(err);
@@ -2072,41 +2220,38 @@ router13.use(requireAuth);
 function parseWeight(w) {
   const n = parseFloat(w);
   if (w.toLowerCase().includes("lb")) return n * 0.453592;
-  return n;
+  return isNaN(n) ? 70 : n;
 }
 function parseHeight(h) {
   const ft = h.match(/(\d+)'(\d+)/);
   if (ft) return parseInt(ft[1]) * 30.48 + parseInt(ft[2]) * 2.54;
   const n = parseFloat(h);
+  if (isNaN(n)) return 170;
   if (n < 10) return n * 100;
   return n;
 }
+var ACTIVITY_MULTIPLIERS = {
+  sedentary: 1.2,
+  lightly_active: 1.375,
+  moderately_active: 1.55,
+  very_active: 1.725,
+  extra_active: 1.9
+};
 function calcMacros(kcal, goal) {
-  let pr = 0, ch = 0, fa = 0;
-  if (goal === "weight_loss") {
-    pr = 0.4;
-    ch = 0.35;
-    fa = 0.25;
-  } else if (goal === "muscle_gain") {
-    pr = 0.3;
-    ch = 0.5;
-    fa = 0.2;
-  } else if (goal === "strength") {
-    pr = 0.35;
-    ch = 0.45;
-    fa = 0.2;
-  } else {
-    pr = 0.3;
-    ch = 0.4;
-    fa = 0.3;
-  }
+  const ratios = {
+    weight_loss: [0.4, 0.35, 0.25],
+    muscle_gain: [0.3, 0.5, 0.2],
+    strength: [0.35, 0.45, 0.2],
+    general_fitness: [0.3, 0.4, 0.3]
+  };
+  const [pr, ch, fa] = ratios[goal] ?? ratios.general_fitness;
   return {
     protein: Math.round(kcal * pr / 4),
     carbs: Math.round(kcal * ch / 4),
     fats: Math.round(kcal * fa / 9)
   };
 }
-var MEAL_TEMPLATES = {
+var STANDARD_TEMPLATES = {
   weight_loss: {
     breakfast: [
       [
@@ -2121,14 +2266,12 @@ var MEAL_TEMPLATES = {
         { food: "Almonds", amount: "20g", calories: 116, protein: 4, carbs: 3, fats: 10 }
       ]
     ],
-    lunch: [
-      [
-        { food: "Grilled chicken breast", amount: "180g", calories: 297, protein: 56, carbs: 0, fats: 6 },
-        { food: "Mixed green salad", amount: "150g", calories: 35, protein: 3, carbs: 6, fats: 0 },
-        { food: "Cherry tomatoes", amount: "80g", calories: 14, protein: 1, carbs: 3, fats: 0 },
-        { food: "Olive oil dressing", amount: "10ml", calories: 88, protein: 0, carbs: 0, fats: 10 }
-      ]
-    ],
+    lunch: [[
+      { food: "Grilled chicken breast", amount: "180g", calories: 297, protein: 56, carbs: 0, fats: 6 },
+      { food: "Mixed green salad", amount: "150g", calories: 35, protein: 3, carbs: 6, fats: 0 },
+      { food: "Cherry tomatoes", amount: "80g", calories: 14, protein: 1, carbs: 3, fats: 0 },
+      { food: "Olive oil dressing", amount: "10ml", calories: 88, protein: 0, carbs: 0, fats: 10 }
+    ]],
     dinner: [
       [
         { food: "Salmon fillet", amount: "160g", calories: 331, protein: 36, carbs: 0, fats: 20 },
@@ -2138,116 +2281,370 @@ var MEAL_TEMPLATES = {
       [
         { food: "Lean ground turkey (93%)", amount: "180g", calories: 234, protein: 36, carbs: 0, fats: 9 },
         { food: "Stir-fry vegetables", amount: "200g", calories: 80, protein: 5, carbs: 16, fats: 1 },
-        { food: "Brown rice", amount: "100g cooked", calories: 111, protein: 3, carbs: 23, fats: 1 }
+        { food: "Brown rice (cooked)", amount: "100g", calories: 111, protein: 3, carbs: 23, fats: 1 }
       ]
     ],
-    snacks: [
-      [
-        { food: "Protein shake (whey)", amount: "1 scoop / 300ml water", calories: 130, protein: 25, carbs: 5, fats: 2 },
-        { food: "Celery sticks", amount: "100g", calories: 14, protein: 1, carbs: 3, fats: 0 }
-      ]
-    ]
+    snacks: [[
+      { food: "Whey protein shake", amount: "1 scoop / 300ml water", calories: 130, protein: 25, carbs: 5, fats: 2 },
+      { food: "Celery sticks", amount: "100g", calories: 14, protein: 1, carbs: 3, fats: 0 }
+    ]]
   },
   muscle_gain: {
-    breakfast: [
-      [
-        { food: "Whole eggs", amount: "3 large", calories: 213, protein: 18, carbs: 2, fats: 15 },
-        { food: "Oatmeal (dry)", amount: "80g", calories: 304, protein: 11, carbs: 54, fats: 5 },
-        { food: "Banana", amount: "1 large", calories: 121, protein: 1, carbs: 31, fats: 0 },
-        { food: "Whole milk", amount: "200ml", calories: 122, protein: 7, carbs: 10, fats: 7 }
-      ]
-    ],
-    lunch: [
-      [
-        { food: "Chicken breast", amount: "220g", calories: 363, protein: 68, carbs: 0, fats: 8 },
-        { food: "White rice (cooked)", amount: "200g", calories: 260, protein: 5, carbs: 57, fats: 0 },
-        { food: "Avocado", amount: "\xBD fruit", calories: 120, protein: 2, carbs: 6, fats: 11 },
-        { food: "Broccoli", amount: "150g", calories: 51, protein: 4, carbs: 10, fats: 1 }
-      ]
-    ],
-    dinner: [
-      [
-        { food: "Sirloin steak (lean)", amount: "200g", calories: 342, protein: 52, carbs: 0, fats: 14 },
-        { food: "Sweet potato", amount: "250g", calories: 215, protein: 4, carbs: 50, fats: 0 },
-        { food: "Asparagus", amount: "150g", calories: 34, protein: 4, carbs: 6, fats: 0 },
-        { food: "Olive oil", amount: "10ml", calories: 88, protein: 0, carbs: 0, fats: 10 }
-      ]
-    ],
-    snacks: [
-      [
-        { food: "Mass gainer / Protein shake", amount: "1 serving", calories: 280, protein: 30, carbs: 30, fats: 5 },
-        { food: "Peanut butter", amount: "30g", calories: 188, protein: 8, carbs: 6, fats: 16 },
-        { food: "Rice cakes", amount: "2 cakes", calories: 70, protein: 1, carbs: 16, fats: 0 }
-      ]
-    ]
+    breakfast: [[
+      { food: "Whole eggs", amount: "3 large", calories: 213, protein: 18, carbs: 2, fats: 15 },
+      { food: "Oatmeal (dry)", amount: "80g", calories: 304, protein: 11, carbs: 54, fats: 5 },
+      { food: "Banana", amount: "1 large", calories: 121, protein: 1, carbs: 31, fats: 0 },
+      { food: "Whole milk", amount: "200ml", calories: 122, protein: 7, carbs: 10, fats: 7 }
+    ]],
+    lunch: [[
+      { food: "Chicken breast", amount: "220g", calories: 363, protein: 68, carbs: 0, fats: 8 },
+      { food: "White rice (cooked)", amount: "200g", calories: 260, protein: 5, carbs: 57, fats: 0 },
+      { food: "Avocado", amount: "\xBD fruit", calories: 120, protein: 2, carbs: 6, fats: 11 },
+      { food: "Broccoli", amount: "150g", calories: 51, protein: 4, carbs: 10, fats: 1 }
+    ]],
+    dinner: [[
+      { food: "Sirloin steak (lean)", amount: "200g", calories: 342, protein: 52, carbs: 0, fats: 14 },
+      { food: "Sweet potato (baked)", amount: "250g", calories: 215, protein: 4, carbs: 50, fats: 0 },
+      { food: "Asparagus", amount: "150g", calories: 34, protein: 4, carbs: 6, fats: 0 },
+      { food: "Olive oil", amount: "10ml", calories: 88, protein: 0, carbs: 0, fats: 10 }
+    ]],
+    snacks: [[
+      { food: "Mass gainer / Protein shake", amount: "1 serving", calories: 280, protein: 30, carbs: 30, fats: 5 },
+      { food: "Peanut butter", amount: "30g", calories: 188, protein: 8, carbs: 6, fats: 16 },
+      { food: "Rice cakes", amount: "2 cakes", calories: 70, protein: 1, carbs: 16, fats: 0 }
+    ]]
   },
   strength: {
-    breakfast: [
-      [
-        { food: "Whole eggs", amount: "4 large", calories: 284, protein: 24, carbs: 2, fats: 20 },
-        { food: "Sourdough toast", amount: "2 slices", calories: 200, protein: 8, carbs: 38, fats: 2 },
-        { food: "Smoked salmon", amount: "80g", calories: 130, protein: 18, carbs: 0, fats: 6 },
-        { food: "Orange juice", amount: "200ml", calories: 88, protein: 1, carbs: 21, fats: 0 }
-      ]
-    ],
-    lunch: [
-      [
-        { food: "Lean beef mince (10% fat)", amount: "200g", calories: 320, protein: 44, carbs: 0, fats: 14 },
-        { food: "Pasta (cooked)", amount: "200g", calories: 260, protein: 9, carbs: 52, fats: 2 },
-        { food: "Tomato sauce", amount: "100g", calories: 35, protein: 2, carbs: 8, fats: 0 },
-        { food: "Parmesan", amount: "20g", calories: 79, protein: 7, carbs: 1, fats: 5 }
-      ]
-    ],
-    dinner: [
-      [
-        { food: "Salmon fillet", amount: "200g", calories: 414, protein: 45, carbs: 0, fats: 25 },
-        { food: "Quinoa (cooked)", amount: "200g", calories: 240, protein: 9, carbs: 43, fats: 4 },
-        { food: "Roasted vegetables", amount: "200g", calories: 100, protein: 4, carbs: 20, fats: 2 }
-      ]
-    ],
-    snacks: [
-      [
-        { food: "Protein shake + creatine", amount: "1 scoop + 5g", calories: 140, protein: 26, carbs: 5, fats: 2 },
-        { food: "Mixed nuts", amount: "40g", calories: 240, protein: 8, carbs: 8, fats: 20 }
-      ]
-    ]
+    breakfast: [[
+      { food: "Whole eggs", amount: "4 large", calories: 284, protein: 24, carbs: 2, fats: 20 },
+      { food: "Sourdough toast", amount: "2 slices", calories: 200, protein: 8, carbs: 38, fats: 2 },
+      { food: "Smoked salmon", amount: "80g", calories: 130, protein: 18, carbs: 0, fats: 6 },
+      { food: "Orange juice", amount: "200ml", calories: 88, protein: 1, carbs: 21, fats: 0 }
+    ]],
+    lunch: [[
+      { food: "Lean beef mince (10% fat)", amount: "200g", calories: 320, protein: 44, carbs: 0, fats: 14 },
+      { food: "Pasta (cooked)", amount: "200g", calories: 260, protein: 9, carbs: 52, fats: 2 },
+      { food: "Tomato sauce", amount: "100g", calories: 35, protein: 2, carbs: 8, fats: 0 },
+      { food: "Parmesan", amount: "20g", calories: 79, protein: 7, carbs: 1, fats: 5 }
+    ]],
+    dinner: [[
+      { food: "Salmon fillet", amount: "200g", calories: 414, protein: 45, carbs: 0, fats: 25 },
+      { food: "Quinoa (cooked)", amount: "200g", calories: 240, protein: 9, carbs: 43, fats: 4 },
+      { food: "Roasted mixed vegetables", amount: "200g", calories: 100, protein: 4, carbs: 20, fats: 2 }
+    ]],
+    snacks: [[
+      { food: "Protein shake + creatine", amount: "1 scoop + 5g", calories: 140, protein: 26, carbs: 5, fats: 2 },
+      { food: "Mixed nuts", amount: "40g", calories: 240, protein: 8, carbs: 8, fats: 20 }
+    ]]
   },
   general_fitness: {
-    breakfast: [
-      [
-        { food: "Greek yogurt", amount: "200g", calories: 130, protein: 17, carbs: 9, fats: 3 },
-        { food: "Mixed berries", amount: "100g", calories: 57, protein: 1, carbs: 14, fats: 0 },
-        { food: "Granola", amount: "40g", calories: 179, protein: 4, carbs: 28, fats: 6 },
-        { food: "Orange", amount: "1 medium", calories: 62, protein: 1, carbs: 15, fats: 0 }
-      ]
-    ],
-    lunch: [
-      [
-        { food: "Grilled chicken", amount: "180g", calories: 297, protein: 56, carbs: 0, fats: 6 },
-        { food: "Mixed salad", amount: "150g", calories: 35, protein: 3, carbs: 6, fats: 0 },
-        { food: "Brown rice (cooked)", amount: "150g", calories: 167, protein: 4, carbs: 35, fats: 1 },
-        { food: "Hummus", amount: "50g", calories: 118, protein: 4, carbs: 10, fats: 7 }
-      ]
-    ],
-    dinner: [
-      [
-        { food: "Baked cod fillet", amount: "180g", calories: 189, protein: 41, carbs: 0, fats: 2 },
-        { food: "Sweet potato mash", amount: "200g", calories: 172, protein: 3, carbs: 40, fats: 0 },
-        { food: "Green beans", amount: "150g", calories: 53, protein: 3, carbs: 12, fats: 0 },
-        { food: "Olive oil drizzle", amount: "5ml", calories: 44, protein: 0, carbs: 0, fats: 5 }
-      ]
-    ],
-    snacks: [
-      [
-        { food: "Apple", amount: "1 medium", calories: 95, protein: 0, carbs: 25, fats: 0 },
-        { food: "String cheese", amount: "28g", calories: 80, protein: 7, carbs: 1, fats: 5 }
-      ]
-    ]
+    breakfast: [[
+      { food: "Greek yogurt (full-fat)", amount: "200g", calories: 130, protein: 17, carbs: 9, fats: 3 },
+      { food: "Mixed berries", amount: "100g", calories: 57, protein: 1, carbs: 14, fats: 0 },
+      { food: "Granola", amount: "40g", calories: 179, protein: 4, carbs: 28, fats: 6 },
+      { food: "Orange", amount: "1 medium", calories: 62, protein: 1, carbs: 15, fats: 0 }
+    ]],
+    lunch: [[
+      { food: "Grilled chicken", amount: "180g", calories: 297, protein: 56, carbs: 0, fats: 6 },
+      { food: "Mixed salad", amount: "150g", calories: 35, protein: 3, carbs: 6, fats: 0 },
+      { food: "Brown rice (cooked)", amount: "150g", calories: 167, protein: 4, carbs: 35, fats: 1 },
+      { food: "Hummus", amount: "50g", calories: 118, protein: 4, carbs: 10, fats: 7 }
+    ]],
+    dinner: [[
+      { food: "Baked cod fillet", amount: "180g", calories: 189, protein: 41, carbs: 0, fats: 2 },
+      { food: "Sweet potato mash", amount: "200g", calories: 172, protein: 3, carbs: 40, fats: 0 },
+      { food: "Green beans", amount: "150g", calories: 53, protein: 3, carbs: 12, fats: 0 },
+      { food: "Olive oil drizzle", amount: "5ml", calories: 44, protein: 0, carbs: 0, fats: 5 }
+    ]],
+    snacks: [[
+      { food: "Apple", amount: "1 medium", calories: 95, protein: 0, carbs: 25, fats: 0 },
+      { food: "String cheese", amount: "28g", calories: 80, protein: 7, carbs: 1, fats: 5 }
+    ]]
   }
 };
+var VEGETARIAN_TEMPLATES = {
+  weight_loss: {
+    breakfast: [[
+      { food: "Scrambled eggs (3)", amount: "150g", calories: 195, protein: 18, carbs: 2, fats: 14 },
+      { food: "Oatmeal (dry)", amount: "50g", calories: 190, protein: 7, carbs: 34, fats: 3 },
+      { food: "Mixed berries", amount: "100g", calories: 57, protein: 1, carbs: 14, fats: 0 }
+    ]],
+    lunch: [[
+      { food: "Paneer (low-fat)", amount: "150g", calories: 246, protein: 18, carbs: 4, fats: 18 },
+      { food: "Mixed salad", amount: "200g", calories: 40, protein: 3, carbs: 7, fats: 0 },
+      { food: "Chickpeas (cooked)", amount: "100g", calories: 164, protein: 9, carbs: 27, fats: 3 },
+      { food: "Lemon-tahini dressing", amount: "15g", calories: 90, protein: 3, carbs: 3, fats: 8 }
+    ]],
+    dinner: [[
+      { food: "Lentil soup", amount: "300g", calories: 230, protein: 18, carbs: 38, fats: 2 },
+      { food: "Steamed broccoli", amount: "200g", calories: 68, protein: 6, carbs: 13, fats: 1 },
+      { food: "Brown rice (cooked)", amount: "80g", calories: 89, protein: 2, carbs: 19, fats: 1 }
+    ]],
+    snacks: [[
+      { food: "Whey protein shake", amount: "1 scoop / 300ml milk", calories: 200, protein: 30, carbs: 12, fats: 3 },
+      { food: "Cucumber sticks", amount: "100g", calories: 15, protein: 1, carbs: 3, fats: 0 }
+    ]]
+  },
+  muscle_gain: {
+    breakfast: [[
+      { food: "Whole eggs", amount: "4 large", calories: 284, protein: 24, carbs: 2, fats: 20 },
+      { food: "Oatmeal (dry)", amount: "80g", calories: 304, protein: 11, carbs: 54, fats: 5 },
+      { food: "Whole milk", amount: "200ml", calories: 122, protein: 7, carbs: 10, fats: 7 },
+      { food: "Banana", amount: "1 large", calories: 121, protein: 1, carbs: 31, fats: 0 }
+    ]],
+    lunch: [[
+      { food: "Cottage cheese (full-fat)", amount: "200g", calories: 206, protein: 25, carbs: 8, fats: 9 },
+      { food: "Brown rice (cooked)", amount: "200g", calories: 222, protein: 5, carbs: 46, fats: 2 },
+      { food: "Black beans (cooked)", amount: "150g", calories: 227, protein: 15, carbs: 41, fats: 1 },
+      { food: "Avocado", amount: "\xBD fruit", calories: 120, protein: 2, carbs: 6, fats: 11 }
+    ]],
+    dinner: [[
+      { food: "Paneer tikka", amount: "200g", calories: 340, protein: 24, carbs: 6, fats: 25 },
+      { food: "Sweet potato (baked)", amount: "250g", calories: 215, protein: 4, carbs: 50, fats: 0 },
+      { food: "Spinach saut\xE9", amount: "150g", calories: 55, protein: 5, carbs: 8, fats: 1 }
+    ]],
+    snacks: [[
+      { food: "Whey protein + whole milk", amount: "1 scoop + 300ml", calories: 280, protein: 34, carbs: 18, fats: 8 },
+      { food: "Peanut butter on rice cakes", amount: "30g pb + 2 cakes", calories: 258, protein: 9, carbs: 22, fats: 16 }
+    ]]
+  },
+  strength: {
+    breakfast: [[
+      { food: "Whole eggs", amount: "4 large", calories: 284, protein: 24, carbs: 2, fats: 20 },
+      { food: "Whole-grain toast", amount: "2 slices", calories: 180, protein: 8, carbs: 34, fats: 3 },
+      { food: "Cheese (cheddar)", amount: "40g", calories: 164, protein: 10, carbs: 0, fats: 14 },
+      { food: "Orange juice", amount: "200ml", calories: 88, protein: 1, carbs: 21, fats: 0 }
+    ]],
+    lunch: [[
+      { food: "Greek yogurt (full-fat)", amount: "200g", calories: 160, protein: 14, carbs: 10, fats: 7 },
+      { food: "Quinoa (cooked)", amount: "200g", calories: 240, protein: 9, carbs: 43, fats: 4 },
+      { food: "Chickpeas (roasted)", amount: "100g", calories: 164, protein: 9, carbs: 27, fats: 3 },
+      { food: "Feta cheese", amount: "30g", calories: 80, protein: 5, carbs: 1, fats: 6 }
+    ]],
+    dinner: [[
+      { food: "Tempeh", amount: "200g", calories: 380, protein: 41, carbs: 22, fats: 18 },
+      { food: "Stir-fry vegetables", amount: "200g", calories: 80, protein: 5, carbs: 16, fats: 1 },
+      { food: "Brown rice (cooked)", amount: "180g", calories: 200, protein: 4, carbs: 42, fats: 1 }
+    ]],
+    snacks: [[
+      { food: "Protein shake (whey) + creatine", amount: "1 scoop + 5g", calories: 140, protein: 26, carbs: 5, fats: 2 },
+      { food: "Mixed nuts", amount: "40g", calories: 240, protein: 8, carbs: 8, fats: 20 }
+    ]]
+  },
+  general_fitness: {
+    breakfast: [[
+      { food: "Poached eggs (2)", amount: "100g", calories: 130, protein: 12, carbs: 1, fats: 9 },
+      { food: "Wholegrain toast", amount: "2 slices", calories: 180, protein: 8, carbs: 34, fats: 3 },
+      { food: "Avocado", amount: "\xBD fruit", calories: 120, protein: 2, carbs: 6, fats: 11 },
+      { food: "Orange", amount: "1 medium", calories: 62, protein: 1, carbs: 15, fats: 0 }
+    ]],
+    lunch: [[
+      { food: "Caprese salad (mozzarella + tomato)", amount: "200g", calories: 220, protein: 14, carbs: 10, fats: 14 },
+      { food: "Lentil soup", amount: "250g", calories: 192, protein: 15, carbs: 32, fats: 2 },
+      { food: "Crusty bread", amount: "1 slice", calories: 80, protein: 3, carbs: 16, fats: 1 }
+    ]],
+    dinner: [[
+      { food: "Vegetable curry", amount: "300g", calories: 210, protein: 8, carbs: 34, fats: 6 },
+      { food: "Basmati rice (cooked)", amount: "150g", calories: 195, protein: 4, carbs: 42, fats: 0 },
+      { food: "Greek yogurt raita", amount: "80g", calories: 52, protein: 4, carbs: 5, fats: 2 }
+    ]],
+    snacks: [[
+      { food: "Apple", amount: "1 medium", calories: 95, protein: 0, carbs: 25, fats: 0 },
+      { food: "Cottage cheese", amount: "100g", calories: 103, protein: 13, carbs: 4, fats: 5 }
+    ]]
+  }
+};
+var VEGAN_TEMPLATES = {
+  weight_loss: {
+    breakfast: [[
+      { food: "Tofu scramble", amount: "200g", calories: 160, protein: 18, carbs: 4, fats: 9 },
+      { food: "Oatmeal (dry) + almond milk", amount: "50g + 200ml", calories: 250, protein: 8, carbs: 40, fats: 5 },
+      { food: "Blueberries", amount: "100g", calories: 57, protein: 1, carbs: 14, fats: 0 }
+    ]],
+    lunch: [[
+      { food: "Lentil & spinach salad", amount: "300g", calories: 260, protein: 18, carbs: 40, fats: 4 },
+      { food: "Cucumber & cherry tomatoes", amount: "150g", calories: 25, protein: 1, carbs: 5, fats: 0 },
+      { food: "Tahini dressing", amount: "15g", calories: 90, protein: 3, carbs: 3, fats: 8 }
+    ]],
+    dinner: [[
+      { food: "Chickpea & vegetable stew", amount: "350g", calories: 280, protein: 15, carbs: 48, fats: 5 },
+      { food: "Brown rice (cooked)", amount: "120g", calories: 134, protein: 3, carbs: 28, fats: 1 },
+      { food: "Kale chips", amount: "50g", calories: 50, protein: 4, carbs: 8, fats: 1 }
+    ]],
+    snacks: [[
+      { food: "Pea protein shake (water)", amount: "1 scoop", calories: 120, protein: 24, carbs: 3, fats: 2 },
+      { food: "Celery + almond butter", amount: "100g + 15g", calories: 108, protein: 3, carbs: 7, fats: 8 }
+    ]]
+  },
+  muscle_gain: {
+    breakfast: [[
+      { food: "Pea protein smoothie (oat milk)", amount: "1 scoop + 400ml", calories: 280, protein: 28, carbs: 28, fats: 6 },
+      { food: "Oatmeal (dry)", amount: "80g", calories: 304, protein: 11, carbs: 54, fats: 5 },
+      { food: "Banana", amount: "1 large", calories: 121, protein: 1, carbs: 31, fats: 0 },
+      { food: "Chia seeds", amount: "20g", calories: 97, protein: 3, carbs: 8, fats: 6 }
+    ]],
+    lunch: [[
+      { food: "Tempeh (marinated)", amount: "200g", calories: 380, protein: 41, carbs: 22, fats: 18 },
+      { food: "Brown rice (cooked)", amount: "200g", calories: 222, protein: 5, carbs: 46, fats: 2 },
+      { food: "Edamame", amount: "100g", calories: 121, protein: 11, carbs: 9, fats: 5 },
+      { food: "Sesame oil drizzle", amount: "5ml", calories: 40, protein: 0, carbs: 0, fats: 4 }
+    ]],
+    dinner: [[
+      { food: "Black bean burgers", amount: "2 patties", calories: 360, protein: 24, carbs: 52, fats: 8 },
+      { food: "Sweet potato fries (baked)", amount: "200g", calories: 172, protein: 3, carbs: 40, fats: 1 },
+      { food: "Avocado", amount: "1 whole", calories: 240, protein: 3, carbs: 13, fats: 22 }
+    ]],
+    snacks: [[
+      { food: "Pea protein shake (oat milk)", amount: "1 scoop + 300ml", calories: 230, protein: 26, carbs: 20, fats: 5 },
+      { food: "Mixed nuts & dried fruit", amount: "50g", calories: 265, protein: 7, carbs: 22, fats: 17 }
+    ]]
+  },
+  strength: {
+    breakfast: [[
+      { food: "Tofu scramble with nutritional yeast", amount: "250g", calories: 220, protein: 26, carbs: 8, fats: 10 },
+      { food: "Whole-grain toast", amount: "2 slices", calories: 180, protein: 8, carbs: 34, fats: 3 },
+      { food: "Almond butter", amount: "20g", calories: 122, protein: 4, carbs: 4, fats: 11 },
+      { food: "Orange juice", amount: "200ml", calories: 88, protein: 1, carbs: 21, fats: 0 }
+    ]],
+    lunch: [[
+      { food: "Lentil bolognese", amount: "300g", calories: 320, protein: 24, carbs: 50, fats: 5 },
+      { food: "Pasta (wholewheat, cooked)", amount: "200g", calories: 280, protein: 12, carbs: 54, fats: 3 },
+      { food: "Nutritional yeast", amount: "10g", calories: 45, protein: 8, carbs: 5, fats: 1 }
+    ]],
+    dinner: [[
+      { food: "Tempeh stir-fry", amount: "200g", calories: 380, protein: 41, carbs: 22, fats: 18 },
+      { food: "Quinoa (cooked)", amount: "200g", calories: 240, protein: 9, carbs: 43, fats: 4 },
+      { food: "Mixed stir-fry vegetables", amount: "200g", calories: 80, protein: 5, carbs: 16, fats: 1 }
+    ]],
+    snacks: [[
+      { food: "Pea protein shake (water) + creatine", amount: "1 scoop + 5g", calories: 125, protein: 25, carbs: 4, fats: 2 },
+      { food: "Walnuts & dark chocolate", amount: "30g + 20g", calories: 280, protein: 5, carbs: 14, fats: 22 }
+    ]]
+  },
+  general_fitness: {
+    breakfast: [[
+      { food: "Overnight oats (oat milk)", amount: "80g + 200ml", calories: 310, protein: 10, carbs: 54, fats: 7 },
+      { food: "Mixed berries", amount: "100g", calories: 57, protein: 1, carbs: 14, fats: 0 },
+      { food: "Flaxseeds", amount: "15g", calories: 81, protein: 3, carbs: 4, fats: 6 }
+    ]],
+    lunch: [[
+      { food: "Buddha bowl (chickpeas + quinoa)", amount: "350g", calories: 420, protein: 20, carbs: 60, fats: 12 },
+      { food: "Tahini & lemon dressing", amount: "20g", calories: 120, protein: 4, carbs: 4, fats: 10 },
+      { food: "Cucumber & radish", amount: "100g", calories: 15, protein: 1, carbs: 3, fats: 0 }
+    ]],
+    dinner: [[
+      { food: "Thai green lentil curry", amount: "300g", calories: 290, protein: 18, carbs: 46, fats: 5 },
+      { food: "Jasmine rice (cooked)", amount: "150g", calories: 195, protein: 4, carbs: 42, fats: 0 },
+      { food: "Coconut cream (2 tbsp)", amount: "30g", calories: 66, protein: 1, carbs: 2, fats: 7 }
+    ]],
+    snacks: [[
+      { food: "Apple with almond butter", amount: "1 medium + 20g", calories: 217, protein: 4, carbs: 33, fats: 11 },
+      { food: "Edamame (shelled)", amount: "80g", calories: 97, protein: 9, carbs: 7, fats: 4 }
+    ]]
+  }
+};
+var HALAL_TEMPLATES = {
+  weight_loss: {
+    breakfast: [[
+      { food: "Egg whites (6)", amount: "180g", calories: 94, protein: 20, carbs: 2, fats: 0 },
+      { food: "Oatmeal (dry)", amount: "50g", calories: 190, protein: 7, carbs: 34, fats: 3 },
+      { food: "Dates", amount: "2 pieces", calories: 66, protein: 1, carbs: 18, fats: 0 },
+      { food: "Black coffee", amount: "240ml", calories: 5, protein: 0, carbs: 1, fats: 0 }
+    ]],
+    lunch: [[
+      { food: "Grilled halal chicken breast", amount: "180g", calories: 297, protein: 56, carbs: 0, fats: 6 },
+      { food: "Tabbouleh salad", amount: "150g", calories: 120, protein: 4, carbs: 18, fats: 4 },
+      { food: "Cherry tomatoes", amount: "80g", calories: 14, protein: 1, carbs: 3, fats: 0 },
+      { food: "Olive oil & lemon dressing", amount: "10ml", calories: 88, protein: 0, carbs: 0, fats: 10 }
+    ]],
+    dinner: [[
+      { food: "Halal lamb (lean)", amount: "160g", calories: 290, protein: 38, carbs: 0, fats: 15 },
+      { food: "Roasted cauliflower", amount: "200g", calories: 66, protein: 5, carbs: 13, fats: 1 },
+      { food: "Bulgur wheat (cooked)", amount: "100g", calories: 83, protein: 3, carbs: 19, fats: 0 }
+    ]],
+    snacks: [[
+      { food: "Whey protein shake (halal-certified)", amount: "1 scoop / 300ml water", calories: 130, protein: 25, carbs: 5, fats: 2 },
+      { food: "Mixed nuts", amount: "25g", calories: 150, protein: 4, carbs: 6, fats: 12 }
+    ]]
+  },
+  muscle_gain: {
+    breakfast: [[
+      { food: "Whole eggs", amount: "3 large", calories: 213, protein: 18, carbs: 2, fats: 15 },
+      { food: "Oatmeal with honey", amount: "80g + 10g", calories: 344, protein: 11, carbs: 65, fats: 5 },
+      { food: "Banana", amount: "1 large", calories: 121, protein: 1, carbs: 31, fats: 0 },
+      { food: "Whole milk", amount: "200ml", calories: 122, protein: 7, carbs: 10, fats: 7 }
+    ]],
+    lunch: [[
+      { food: "Halal chicken breast", amount: "220g", calories: 363, protein: 68, carbs: 0, fats: 8 },
+      { food: "White rice (cooked)", amount: "200g", calories: 260, protein: 5, carbs: 57, fats: 0 },
+      { food: "Lentil dal", amount: "150g", calories: 173, protein: 12, carbs: 30, fats: 1 },
+      { food: "Broccoli", amount: "150g", calories: 51, protein: 4, carbs: 10, fats: 1 }
+    ]],
+    dinner: [[
+      { food: "Halal beef steak (lean)", amount: "200g", calories: 342, protein: 52, carbs: 0, fats: 14 },
+      { food: "Sweet potato (baked)", amount: "250g", calories: 215, protein: 4, carbs: 50, fats: 0 },
+      { food: "Spinach with olive oil", amount: "150g + 5ml", calories: 78, protein: 5, carbs: 7, fats: 5 }
+    ]],
+    snacks: [[
+      { food: "Halal whey protein + milk", amount: "1 scoop + 300ml", calories: 280, protein: 33, carbs: 18, fats: 8 },
+      { food: "Date & nut energy balls", amount: "2 pieces", calories: 180, protein: 4, carbs: 26, fats: 8 }
+    ]]
+  },
+  strength: {
+    breakfast: [[
+      { food: "Whole eggs", amount: "4 large", calories: 284, protein: 24, carbs: 2, fats: 20 },
+      { food: "Whole-grain toast", amount: "2 slices", calories: 180, protein: 8, carbs: 34, fats: 3 },
+      { food: "Halal turkey slices", amount: "80g", calories: 108, protein: 20, carbs: 2, fats: 2 },
+      { food: "Orange juice", amount: "200ml", calories: 88, protein: 1, carbs: 21, fats: 0 }
+    ]],
+    lunch: [[
+      { food: "Halal beef mince (10%)", amount: "200g", calories: 320, protein: 44, carbs: 0, fats: 14 },
+      { food: "Pasta (cooked)", amount: "200g", calories: 260, protein: 9, carbs: 52, fats: 2 },
+      { food: "Tomato-based sauce", amount: "100g", calories: 35, protein: 2, carbs: 8, fats: 0 },
+      { food: "Parmesan", amount: "20g", calories: 79, protein: 7, carbs: 1, fats: 5 }
+    ]],
+    dinner: [[
+      { food: "Halal salmon fillet", amount: "200g", calories: 414, protein: 45, carbs: 0, fats: 25 },
+      { food: "Quinoa (cooked)", amount: "200g", calories: 240, protein: 9, carbs: 43, fats: 4 },
+      { food: "Roasted root vegetables", amount: "200g", calories: 100, protein: 4, carbs: 20, fats: 2 }
+    ]],
+    snacks: [[
+      { food: "Halal protein shake + creatine", amount: "1 scoop + 5g", calories: 140, protein: 26, carbs: 5, fats: 2 },
+      { food: "Mixed nuts & raisins", amount: "40g", calories: 210, protein: 5, carbs: 18, fats: 13 }
+    ]]
+  },
+  general_fitness: {
+    breakfast: [[
+      { food: "Foul medames (fava beans)", amount: "200g", calories: 186, protein: 14, carbs: 32, fats: 1 },
+      { food: "Poached egg (2)", amount: "100g", calories: 130, protein: 12, carbs: 1, fats: 9 },
+      { food: "Wholegrain pitta", amount: "1 piece", calories: 150, protein: 5, carbs: 29, fats: 2 },
+      { food: "Olive oil drizzle", amount: "5ml", calories: 44, protein: 0, carbs: 0, fats: 5 }
+    ]],
+    lunch: [[
+      { food: "Halal chicken shawarma wrap", amount: "1 wrap", calories: 380, protein: 34, carbs: 38, fats: 10 },
+      { food: "Hummus", amount: "50g", calories: 118, protein: 4, carbs: 10, fats: 7 },
+      { food: "Tabouli salad", amount: "100g", calories: 80, protein: 3, carbs: 12, fats: 3 }
+    ]],
+    dinner: [[
+      { food: "Halal lamb kofta", amount: "180g", calories: 310, protein: 30, carbs: 6, fats: 18 },
+      { food: "Basmati rice (cooked)", amount: "150g", calories: 195, protein: 4, carbs: 42, fats: 0 },
+      { food: "Cucumber-yogurt dip (labneh)", amount: "80g", calories: 70, protein: 4, carbs: 4, fats: 4 }
+    ]],
+    snacks: [[
+      { food: "Dates & almonds", amount: "3 dates + 20g almonds", calories: 215, protein: 4, carbs: 38, fats: 11 },
+      { food: "Greek yogurt", amount: "150g", calories: 97, protein: 13, carbs: 7, fats: 2 }
+    ]]
+  }
+};
+function getTemplates(dietaryPreference) {
+  if (dietaryPreference === "vegetarian") return VEGETARIAN_TEMPLATES;
+  if (dietaryPreference === "vegan") return VEGAN_TEMPLATES;
+  if (dietaryPreference === "halal") return HALAL_TEMPLATES;
+  return STANDARD_TEMPLATES;
+}
 function scaleMeal(items, targetKcal) {
   const baseKcal = items.reduce((s, i) => s + i.calories, 0);
-  const factor = targetKcal / baseKcal;
+  const factor = baseKcal > 0 ? targetKcal / baseKcal : 1;
   const scaled = items.map((i) => ({
     ...i,
     calories: Math.round(i.calories * factor),
@@ -2263,18 +2660,23 @@ function scaleMeal(items, targetKcal) {
 }
 function generateDietPlan(params) {
   const { age, gender, goal } = params;
+  const activityLevel = params.activityLevel ?? "moderately_active";
+  const dietaryPreference = params.dietaryPreference ?? "standard";
   const wKg = parseWeight(params.weight);
   const hCm = parseHeight(params.height);
   let bmr = 10 * wKg + 6.25 * hCm - 5 * age;
   bmr += gender === "male" ? 5 : -161;
-  const tdee = bmr * 1.55;
+  const multiplier = ACTIVITY_MULTIPLIERS[activityLevel] ?? 1.55;
+  const tdee = bmr * multiplier;
   let kcal = tdee;
   if (goal === "weight_loss") kcal = tdee - 500;
   if (goal === "muscle_gain") kcal = tdee + 300;
   kcal = Math.round(Math.max(1400, kcal));
+  const bmi = hCm > 0 ? Math.round(wKg / (hCm / 100) ** 2 * 10) / 10 : void 0;
   const { protein, carbs, fats } = calcMacros(kcal, goal);
-  const tpl = MEAL_TEMPLATES[goal] ?? MEAL_TEMPLATES.general_fitness;
-  const v = Math.floor(Math.random() * 2);
+  const templates = getTemplates(dietaryPreference);
+  const tpl = templates[goal] ?? templates.general_fitness;
+  const v = Math.round(Math.random());
   const bfRaw = tpl.breakfast[v] ?? tpl.breakfast[0];
   const luRaw = tpl.lunch[0];
   const diRaw = tpl.dinner[v] ?? tpl.dinner[0];
@@ -2287,18 +2689,31 @@ function generateDietPlan(params) {
   const lu = scaleMeal(luRaw, luKcal);
   const di = scaleMeal(diRaw, diKcal);
   const sn = scaleMeal(snRaw, snKcal);
-  const hydration = `${Math.round(wKg * 0.035 * 10) / 10} \u2013 ${Math.round(wKg * 0.04 * 10) / 10} litres per day (add ~500ml for every hour of training)`;
+  const hydration = wKg > 0 ? `${Math.round(wKg * 0.035 * 10) / 10}\u2013${Math.round(wKg * 0.04 * 10) / 10} litres per day. Add ~500ml for every hour of training. Start your morning with a large glass before anything else.` : "2.5\u20133.5 litres per day. Adjust upward based on training intensity and climate.";
+  const prefLabel = {
+    standard: "Standard",
+    vegetarian: "Vegetarian",
+    vegan: "Vegan",
+    halal: "Halal"
+  };
+  const actLabel = {
+    sedentary: "Sedentary",
+    lightly_active: "Lightly Active",
+    moderately_active: "Moderately Active",
+    very_active: "Very Active",
+    extra_active: "Extra Active"
+  };
   const notes = {
-    weight_loss: "Aim for a consistent 400\u2013500 kcal daily deficit. High protein intake preserves lean muscle while you lose fat. Avoid crash dieting \u2014 sustainable loss is 0.5\u20131 kg/week.",
-    muscle_gain: "Eat in a controlled surplus and time carbohydrates around workouts (within 1\u20132 hrs pre/post). Don't neglect vegetables for micronutrients.",
-    strength: "Pre-workout meals should be carb-rich for fuel. Post-workout protein is critical within 30\u201360 min of finishing your session.",
-    general_fitness: "Balance is key \u2014 enjoy a wide variety of whole foods, minimise ultra-processed products, and don't obsess over exact numbers."
+    weight_loss: "Aim for a consistent 400\u2013500 kcal daily deficit. High protein intake preserves lean muscle while losing fat. Sustainable loss is 0.5\u20131 kg/week \u2014 avoid crash dieting.",
+    muscle_gain: "Eat in a controlled surplus and time carbohydrates around workouts (1\u20132 hrs pre/post). Don't neglect vegetables and micronutrients.",
+    strength: "Pre-workout meals should be carb-rich for fuel. Post-workout protein within 30\u201360 min of finishing your session is critical.",
+    general_fitness: "Balance is key. Enjoy a wide variety of whole foods, minimise ultra-processed products, and don't obsess over exact numbers."
   };
   const tips = {
-    weight_loss: ["Track calories for at least 2 weeks to build awareness", "Eat slowly and wait 20 min before going for seconds", "Replace sugary drinks with water, black coffee, or herbal tea", "Prioritise sleep \u2014 poor sleep increases hunger hormones"],
-    muscle_gain: ["Don't skip carbs \u2014 they're your muscles' primary fuel source", "Eat within 60 min post-workout for optimal muscle protein synthesis", "Creatine monohydrate (5g/day) is proven to enhance strength and mass", "Progressive overload in the gym drives muscle growth \u2014 nutrition supports it"],
-    strength: ["Carbohydrates are critical for maximal strength output", "Time your largest meal 2\u20133 hours before training", "Consider creatine and beta-alanine for performance support", "Adequate rest between sessions is part of the programme"],
-    general_fitness: ["Cook more meals at home \u2014 it's healthier and cheaper", "The 80/20 rule: eat well 80% of the time and don't stress the rest", "Variety in your diet ensures you get a full range of micronutrients", "Stay consistent rather than perfect"]
+    weight_loss: ["Track calories for at least 2 weeks to build awareness", "Eat slowly \u2014 wait 20 min before going for seconds", "Replace sugary drinks with water, black coffee, or herbal tea", "Prioritise sleep \u2014 poor sleep dramatically increases hunger hormones"],
+    muscle_gain: ["Don't skip carbs \u2014 they're your muscles' primary fuel source", "Eat within 60 min post-workout for optimal muscle protein synthesis", "Creatine monohydrate (5g/day) is proven to enhance strength and muscle mass", "Progressive overload drives muscle growth \u2014 nutrition supports and amplifies it"],
+    strength: ["Carbohydrates are critical for maximal strength output \u2014 don't cut them", "Time your largest carb-rich meal 2\u20133 hours before training", "Consider creatine (5g/day) and beta-alanine for performance support", "Adequate rest between sessions is a non-negotiable part of the programme"],
+    general_fitness: ["Cook more meals at home \u2014 healthier, cheaper, and more satisfying", "The 80/20 rule: eat well 80% of the time and don't stress the rest", "Variety in your diet ensures you get the full spectrum of micronutrients", "Stay consistent rather than perfect \u2014 habits beat willpower long-term"]
   };
   return {
     dailyCalories: kcal,
@@ -2306,6 +2721,9 @@ function generateDietPlan(params) {
     carbs,
     fats,
     hydration,
+    bmi,
+    dietaryPreference: prefLabel[dietaryPreference] ?? dietaryPreference,
+    activityLevel: actLabel[activityLevel] ?? activityLevel,
     breakfast: { name: "Breakfast", time: "7:00 \u2013 8:00 AM", calories: bf.calories, protein: bf.protein, items: bf.items },
     lunch: { name: "Lunch", time: "12:00 \u2013 1:00 PM", calories: lu.calories, protein: lu.protein, items: lu.items },
     dinner: { name: "Dinner", time: "6:30 \u2013 7:30 PM", calories: di.calories, protein: di.protein, items: di.items },
@@ -2316,12 +2734,20 @@ function generateDietPlan(params) {
 }
 router13.post("/generate", async (req, res) => {
   try {
-    const { age, gender, weight, height, goal } = req.body;
+    const { age, gender, weight, height, goal, activityLevel, dietaryPreference } = req.body;
     if (!age || !gender || !goal) {
       res.status(400).json({ error: "Missing required fields" });
       return;
     }
-    const plan = generateDietPlan({ age: Number(age), gender, weight: String(weight || "70kg"), height: String(height || "170cm"), goal });
+    const plan = generateDietPlan({
+      age: Number(age),
+      gender,
+      weight: String(weight || "70kg"),
+      height: String(height || "170cm"),
+      goal,
+      activityLevel: activityLevel ?? "moderately_active",
+      dietaryPreference: dietaryPreference ?? "standard"
+    });
     res.json({ plan });
   } catch (err) {
     console.error(err);
@@ -2330,8 +2756,7 @@ router13.post("/generate", async (req, res) => {
 });
 router13.get("/", async (req, res) => {
   try {
-    const gymId = req.gymId;
-    const plans = await db12.select().from(aiDietPlansTable).where(eq11(aiDietPlansTable.gymId, gymId)).orderBy(aiDietPlansTable.createdAt);
+    const plans = await db12.select().from(aiDietPlansTable).where(eq11(aiDietPlansTable.gymId, req.gymId));
     res.json(plans.reverse());
   } catch (err) {
     console.error(err);
@@ -2371,13 +2796,12 @@ router13.post("/", async (req, res) => {
 router13.get("/me", async (req, res) => {
   try {
     const gymId = req.gymId;
-    const email = req.userEmail;
-    const [member] = await db12.select().from(membersTable7).where(and8(eq11(membersTable7.gymId, gymId), eq11(membersTable7.email, email))).limit(1);
+    const [member] = await db12.select().from(membersTable7).where(and8(eq11(membersTable7.gymId, gymId), eq11(membersTable7.email, req.userEmail))).limit(1);
     if (!member) {
       res.json([]);
       return;
     }
-    const plans = await db12.select().from(aiDietPlansTable).where(and8(eq11(aiDietPlansTable.gymId, gymId), eq11(aiDietPlansTable.memberId, member.id))).orderBy(aiDietPlansTable.createdAt);
+    const plans = await db12.select().from(aiDietPlansTable).where(and8(eq11(aiDietPlansTable.gymId, gymId), eq11(aiDietPlansTable.memberId, member.id)));
     res.json(plans.reverse());
   } catch (err) {
     console.error(err);
@@ -2387,8 +2811,7 @@ router13.get("/me", async (req, res) => {
 router13.post("/me", async (req, res) => {
   try {
     const gymId = req.gymId;
-    const email = req.userEmail;
-    const [member] = await db12.select().from(membersTable7).where(and8(eq11(membersTable7.gymId, gymId), eq11(membersTable7.email, email))).limit(1);
+    const [member] = await db12.select().from(membersTable7).where(and8(eq11(membersTable7.gymId, gymId), eq11(membersTable7.email, req.userEmail))).limit(1);
     if (!member) {
       res.status(404).json({ error: "Member not found" });
       return;
@@ -2417,9 +2840,7 @@ router13.post("/me", async (req, res) => {
 });
 router13.get("/:id", async (req, res) => {
   try {
-    const gymId = req.gymId;
-    const id = Number(req.params.id);
-    const [plan] = await db12.select().from(aiDietPlansTable).where(and8(eq11(aiDietPlansTable.id, id), eq11(aiDietPlansTable.gymId, gymId))).limit(1);
+    const [plan] = await db12.select().from(aiDietPlansTable).where(and8(eq11(aiDietPlansTable.id, Number(req.params.id)), eq11(aiDietPlansTable.gymId, req.gymId))).limit(1);
     if (!plan) {
       res.status(404).json({ error: "Not found" });
       return;
@@ -2432,9 +2853,7 @@ router13.get("/:id", async (req, res) => {
 });
 router13.delete("/:id", async (req, res) => {
   try {
-    const gymId = req.gymId;
-    const id = Number(req.params.id);
-    await db12.delete(aiDietPlansTable).where(and8(eq11(aiDietPlansTable.id, id), eq11(aiDietPlansTable.gymId, gymId)));
+    await db12.delete(aiDietPlansTable).where(and8(eq11(aiDietPlansTable.id, Number(req.params.id)), eq11(aiDietPlansTable.gymId, req.gymId)));
     res.status(204).end();
   } catch (err) {
     console.error(err);
