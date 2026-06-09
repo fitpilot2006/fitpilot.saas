@@ -15,13 +15,14 @@ const DEFAULT_TEMPLATES = {
 router.get("/", async (req, res) => {
   try {
     const gymId = req.gymId!;
-    let settings = await db.query.notificationSettingsTable.findFirst({
-      where: eq(notificationSettingsTable.gymId, gymId),
-    });
+    const [settings] = await db.select().from(notificationSettingsTable)
+      .where(eq(notificationSettingsTable.gymId, gymId))
+      .limit(1);
     if (!settings) {
       const [created] = await db.insert(notificationSettingsTable)
         .values({ gymId, ...DEFAULT_TEMPLATES }).returning();
-      settings = created;
+      res.json(created);
+      return;
     }
     res.json(settings);
   } catch (err) {
@@ -33,9 +34,9 @@ router.get("/", async (req, res) => {
 router.put("/", async (req, res) => {
   try {
     const gymId = req.gymId!;
-    const existing = await db.query.notificationSettingsTable.findFirst({
-      where: eq(notificationSettingsTable.gymId, gymId),
-    });
+    const [existing] = await db.select().from(notificationSettingsTable)
+      .where(eq(notificationSettingsTable.gymId, gymId))
+      .limit(1);
 
     const ALLOWED = [
       "twilioAccountSid", "twilioAuthToken", "whatsappNumber",

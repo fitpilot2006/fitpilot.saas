@@ -15,13 +15,14 @@ router.get("/stats", async (req, res) => {
   try {
     const gymId = req.gymId!;
 
-    const [members, payments, workoutPlans, gym, allAttendance] = await Promise.all([
-      db.query.membersTable.findMany({ where: eq(membersTable.gymId, gymId) }),
-      db.query.paymentsTable.findMany({ where: eq(paymentsTable.gymId, gymId) }),
-      db.query.workoutPlansTable.findMany({ where: eq(workoutPlansTable.gymId, gymId) }),
-      db.query.gymsTable.findFirst({ where: eq(gymsTable.id, gymId) }),
-      db.query.attendanceTable.findMany({ where: eq(attendanceTable.gymId, gymId) }),
+    const [members, payments, workoutPlans, allAttendance, gymRows] = await Promise.all([
+      db.select().from(membersTable).where(eq(membersTable.gymId, gymId)),
+      db.select().from(paymentsTable).where(eq(paymentsTable.gymId, gymId)),
+      db.select().from(workoutPlansTable).where(eq(workoutPlansTable.gymId, gymId)),
+      db.select().from(attendanceTable).where(eq(attendanceTable.gymId, gymId)),
+      db.select().from(gymsTable).where(eq(gymsTable.id, gymId)).limit(1),
     ]);
+    const gym = gymRows[0] ?? null;
 
     const now = new Date();
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -33,8 +34,6 @@ router.get("/stats", async (req, res) => {
       return t >= startOfDay && t <= endOfDay;
     }).length;
 
-    // Compute expiry-based status dynamically — do not rely on the stored status column
-    // because it is never automatically updated when a membership date passes.
     const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 
     const totalMembers = members.length;
@@ -81,7 +80,7 @@ router.get("/stats", async (req, res) => {
 router.get("/expiring-memberships", async (req, res) => {
   try {
     const gymId = req.gymId!;
-    const members = await db.query.membersTable.findMany({ where: eq(membersTable.gymId, gymId) });
+    const members = await db.select().from(membersTable).where(eq(membersTable.gymId, gymId));
     const now = new Date();
     const in7Days = new Date(now); in7Days.setDate(in7Days.getDate() + 7);
 
@@ -104,11 +103,10 @@ router.get("/expiring-memberships", async (req, res) => {
 router.get("/recent-checkins", async (req, res) => {
   try {
     const gymId = req.gymId!;
-    const records = await db.query.attendanceTable.findMany({
-      where: eq(attendanceTable.gymId, gymId),
-      orderBy: [desc(attendanceTable.checkInAt)],
-      limit: 8,
-    });
+    const records = await db.select().from(attendanceTable)
+      .where(eq(attendanceTable.gymId, gymId))
+      .orderBy(desc(attendanceTable.checkInAt))
+      .limit(8);
     res.json(records);
   } catch (err) {
     console.error("[dashboard/recent-checkins]", err);
@@ -119,7 +117,7 @@ router.get("/recent-checkins", async (req, res) => {
 router.get("/revenue-chart", async (req, res) => {
   try {
     const gymId = req.gymId!;
-    const payments = await db.query.paymentsTable.findMany({ where: eq(paymentsTable.gymId, gymId) });
+    const payments = await db.select().from(paymentsTable).where(eq(paymentsTable.gymId, gymId));
     const now = new Date();
     const result = [];
     for (let i = 5; i >= 0; i--) {
@@ -145,7 +143,7 @@ router.get("/revenue-chart", async (req, res) => {
 router.get("/attendance-chart", async (req, res) => {
   try {
     const gymId = req.gymId!;
-    const records = await db.query.attendanceTable.findMany({ where: eq(attendanceTable.gymId, gymId) });
+    const records = await db.select().from(attendanceTable).where(eq(attendanceTable.gymId, gymId));
     const now = new Date();
     const result = [];
     for (let i = 6; i >= 0; i--) {

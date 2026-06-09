@@ -61,9 +61,7 @@ router.post("/login", async (req, res) => {
       return;
     }
 
-    const user = await db.query.gymUsersTable.findFirst({
-      where: eq(gymUsersTable.email, email),
-    });
+    const [user] = await db.select().from(gymUsersTable).where(eq(gymUsersTable.email, email)).limit(1);
 
     if (!user) {
       res.status(401).json({ error: "Invalid credentials" });
@@ -76,9 +74,7 @@ router.post("/login", async (req, res) => {
       return;
     }
 
-    const gym = await db.query.gymsTable.findFirst({
-      where: eq(gymsTable.id, user.gymId),
-    });
+    const [gym] = await db.select().from(gymsTable).where(eq(gymsTable.id, user.gymId)).limit(1);
 
     if (gym?.status === "suspended") {
       res.status(403).json({ error: "Your gym account has been suspended. Please contact support." });
@@ -116,18 +112,16 @@ router.post("/signup/gym", async (req, res) => {
       return;
     }
 
-    const code = await db.query.accessCodesTable.findFirst({
-      where: and(eq(accessCodesTable.code, accessCode.toUpperCase()), eq(accessCodesTable.active, true), eq(accessCodesTable.used, false)),
-    });
+    const [code] = await db.select().from(accessCodesTable).where(
+      and(eq(accessCodesTable.code, accessCode.toUpperCase()), eq(accessCodesTable.active, true), eq(accessCodesTable.used, false))
+    ).limit(1);
 
     if (!code) {
       res.status(400).json({ error: "Invalid or already used access code" });
       return;
     }
 
-    const existing = await db.query.gymUsersTable.findFirst({
-      where: eq(gymUsersTable.email, email),
-    });
+    const [existing] = await db.select().from(gymUsersTable).where(eq(gymUsersTable.email, email)).limit(1);
     if (existing) {
       res.status(400).json({ error: "Email already registered" });
       return;
@@ -167,9 +161,7 @@ router.post("/signup/member", async (req, res) => {
       return;
     }
 
-    const gym = await db.query.gymsTable.findFirst({
-      where: eq(gymsTable.memberJoinCode, joinCode.toUpperCase()),
-    });
+    const [gym] = await db.select().from(gymsTable).where(eq(gymsTable.memberJoinCode, joinCode.toUpperCase())).limit(1);
 
     if (!gym) {
       res.status(400).json({ error: "Invalid gym join code" });
@@ -181,9 +173,7 @@ router.post("/signup/member", async (req, res) => {
       return;
     }
 
-    const existing = await db.query.gymUsersTable.findFirst({
-      where: eq(gymUsersTable.email, email),
-    });
+    const [existing] = await db.select().from(gymUsersTable).where(eq(gymUsersTable.email, email)).limit(1);
     if (existing) {
       res.status(400).json({ error: "Email already registered" });
       return;
@@ -216,7 +206,7 @@ router.get("/me", async (req, res) => {
   try {
     const { verifyToken } = await import("../lib/jwt.js");
     const payload = verifyToken(auth.slice(7)) as { userId: number; gymId: number; email: string; role: string };
-    const user = await db.query.gymUsersTable.findFirst({ where: eq(gymUsersTable.id, payload.userId) });
+    const [user] = await db.select().from(gymUsersTable).where(eq(gymUsersTable.id, payload.userId)).limit(1);
     if (!user) { res.status(404).json({ error: "User not found" }); return; }
     res.json({ id: user.id, name: user.name, email: user.email, role: user.role, gymId: user.gymId });
   } catch {

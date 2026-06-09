@@ -298,9 +298,9 @@ router.post("/", async (req, res) => {
       res.status(400).json({ error: "memberId and plan are required" });
       return;
     }
-    const member = await db.query.membersTable.findFirst({
-      where: and(eq(membersTable.id, Number(memberId)), eq(membersTable.gymId, gymId)),
-    });
+    const [member] = await db.select().from(membersTable)
+      .where(and(eq(membersTable.id, Number(memberId)), eq(membersTable.gymId, gymId)))
+      .limit(1);
     if (!member) { res.status(404).json({ error: "Member not found" }); return; }
 
     const [saved] = await db.insert(aiDietPlansTable).values({
@@ -320,9 +320,9 @@ router.get("/me", async (req, res) => {
   try {
     const gymId = req.gymId!;
     const email = req.userEmail!;
-    const member = await db.query.membersTable.findFirst({
-      where: and(eq(membersTable.gymId, gymId), eq(membersTable.email, email)),
-    });
+    const [member] = await db.select().from(membersTable)
+      .where(and(eq(membersTable.gymId, gymId), eq(membersTable.email, email)))
+      .limit(1);
     if (!member) { res.json([]); return; }
     const plans = await db.select().from(aiDietPlansTable)
       .where(and(eq(aiDietPlansTable.gymId, gymId), eq(aiDietPlansTable.memberId, member.id)))
@@ -338,9 +338,9 @@ router.post("/me", async (req, res) => {
   try {
     const gymId = req.gymId!;
     const email = req.userEmail!;
-    const member = await db.query.membersTable.findFirst({
-      where: and(eq(membersTable.gymId, gymId), eq(membersTable.email, email)),
-    });
+    const [member] = await db.select().from(membersTable)
+      .where(and(eq(membersTable.gymId, gymId), eq(membersTable.email, email)))
+      .limit(1);
     if (!member) { res.status(404).json({ error: "Member not found" }); return; }
     const { age, gender, weight, height, goal, plan } = req.body;
     if (!plan) { res.status(400).json({ error: "plan is required" }); return; }
@@ -361,9 +361,9 @@ router.get("/:id", async (req, res) => {
   try {
     const gymId = req.gymId!;
     const id = Number(req.params.id);
-    const plan = await db.query.aiDietPlansTable.findFirst({
-      where: and(eq(aiDietPlansTable.id, id), eq(aiDietPlansTable.gymId, gymId)),
-    });
+    const [plan] = await db.select().from(aiDietPlansTable)
+      .where(and(eq(aiDietPlansTable.id, id), eq(aiDietPlansTable.gymId, gymId)))
+      .limit(1);
     if (!plan) { res.status(404).json({ error: "Not found" }); return; }
     res.json(plan);
   } catch (err) {

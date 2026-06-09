@@ -21,15 +21,16 @@ function serializeBranding(b: typeof brandingTable.$inferSelect) {
 router.get("/", async (req, res) => {
   try {
     const gymId = req.gymId!;
-    let branding = await db.query.brandingTable.findFirst({ where: eq(brandingTable.gymId, gymId) });
+    const [branding] = await db.select().from(brandingTable).where(eq(brandingTable.gymId, gymId)).limit(1);
 
     if (!branding) {
-      const gym = await db.query.gymsTable.findFirst({ where: eq(gymsTable.id, gymId) });
+      const [gymRow] = await db.select().from(gymsTable).where(eq(gymsTable.id, gymId)).limit(1);
       const [created] = await db.insert(brandingTable).values({
-        gymId, gymName: gym?.name ?? "My Gym",
+        gymId, gymName: gymRow?.name ?? "My Gym",
         primaryColor: "#f97316", secondaryColor: "#0f172a",
       }).returning();
-      branding = created;
+      res.json(serializeBranding(created));
+      return;
     }
 
     res.json(serializeBranding(branding));
@@ -42,7 +43,7 @@ router.get("/", async (req, res) => {
 router.put("/", async (req, res) => {
   try {
     const gymId = req.gymId!;
-    const existing = await db.query.brandingTable.findFirst({ where: eq(brandingTable.gymId, gymId) });
+    const [existing] = await db.select().from(brandingTable).where(eq(brandingTable.gymId, gymId)).limit(1);
 
     const ALLOWED_FIELDS = [
       "gymName", "tagline", "logoUrl", "bannerUrl", "thumbnailUrl", "faviconUrl",
@@ -51,7 +52,6 @@ router.put("/", async (req, res) => {
       "address", "phone", "email", "website", "customCss",
     ];
 
-    // Map camelCase → snake_case-aware Drizzle field names
     const updates: Record<string, unknown> = {};
     for (const field of ALLOWED_FIELDS) {
       if (req.body[field] !== undefined) updates[field] = req.body[field];

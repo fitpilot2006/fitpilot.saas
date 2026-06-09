@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, workoutPlansTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth.js";
 
 const router = Router();
@@ -17,10 +17,9 @@ function serialize(p: typeof workoutPlansTable.$inferSelect) {
 router.get("/", async (req, res) => {
   try {
     const gymId = req.gymId!;
-    const plans = await db.query.workoutPlansTable.findMany({
-      where: eq(workoutPlansTable.gymId, gymId),
-      orderBy: (t, { desc }) => [desc(t.createdAt)],
-    });
+    const plans = await db.select().from(workoutPlansTable)
+      .where(eq(workoutPlansTable.gymId, gymId))
+      .orderBy(desc(workoutPlansTable.createdAt));
     res.json(plans.map(serialize));
   } catch (err) {
     console.error("[workout-plans/get]", err);
@@ -54,9 +53,9 @@ router.get("/:id", async (req, res) => {
   try {
     const gymId = req.gymId!;
     const id = Number(req.params.id);
-    const plan = await db.query.workoutPlansTable.findFirst({
-      where: and(eq(workoutPlansTable.id, id), eq(workoutPlansTable.gymId, gymId)),
-    });
+    const [plan] = await db.select().from(workoutPlansTable)
+      .where(and(eq(workoutPlansTable.id, id), eq(workoutPlansTable.gymId, gymId)))
+      .limit(1);
     if (!plan) { res.status(404).json({ error: "Workout plan not found" }); return; }
     res.json(serialize(plan));
   } catch (err) {
@@ -69,9 +68,9 @@ router.patch("/:id", async (req, res) => {
   try {
     const gymId = req.gymId!;
     const id = Number(req.params.id);
-    const existing = await db.query.workoutPlansTable.findFirst({
-      where: and(eq(workoutPlansTable.id, id), eq(workoutPlansTable.gymId, gymId)),
-    });
+    const [existing] = await db.select().from(workoutPlansTable)
+      .where(and(eq(workoutPlansTable.id, id), eq(workoutPlansTable.gymId, gymId)))
+      .limit(1);
     if (!existing) { res.status(404).json({ error: "Workout plan not found" }); return; }
 
     const { name, description, difficulty, durationWeeks, exercises } = req.body;
@@ -95,9 +94,9 @@ router.delete("/:id", async (req, res) => {
   try {
     const gymId = req.gymId!;
     const id = Number(req.params.id);
-    const existing = await db.query.workoutPlansTable.findFirst({
-      where: and(eq(workoutPlansTable.id, id), eq(workoutPlansTable.gymId, gymId)),
-    });
+    const [existing] = await db.select().from(workoutPlansTable)
+      .where(and(eq(workoutPlansTable.id, id), eq(workoutPlansTable.gymId, gymId)))
+      .limit(1);
     if (!existing) { res.status(404).json({ error: "Workout plan not found" }); return; }
     await db.delete(workoutPlansTable).where(and(eq(workoutPlansTable.id, id), eq(workoutPlansTable.gymId, gymId)));
     res.status(204).send();

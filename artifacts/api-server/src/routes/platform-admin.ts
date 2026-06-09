@@ -6,7 +6,7 @@ import {
   gymUsersTable, paymentsTable, attendanceTable, workoutPlansTable,
   brandingTable, notificationSettingsTable,
 } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 import { requirePlatformAdmin } from "../middlewares/auth.js";
 import { signGymToken, signPlatformAdminToken } from "../lib/jwt.js";
 
@@ -14,7 +14,7 @@ const router = Router();
 
 router.post("/auth/bootstrap", async (req, res) => {
   try {
-    const existing = await db.query.platformAdminsTable.findFirst();
+    const [existing] = await db.select().from(platformAdminsTable).limit(1);
     if (existing) { res.status(409).json({ error: "Platform admin already exists" }); return; }
     const { email, password, name } = req.body as { email: string; password: string; name?: string };
     if (!email || !password) { res.status(400).json({ error: "Email and password required" }); return; }
@@ -32,7 +32,7 @@ router.post("/auth/bootstrap", async (req, res) => {
 router.post("/auth/login", async (req, res) => {
   try {
     const { email, password } = req.body as { email: string; password: string };
-    const admin = await db.query.platformAdminsTable.findFirst({ where: eq(platformAdminsTable.email, email) });
+    const [admin] = await db.select().from(platformAdminsTable).where(eq(platformAdminsTable.email, email)).limit(1);
     if (!admin) { res.status(401).json({ error: "Invalid credentials" }); return; }
     const valid = await bcrypt.compare(password, admin.passwordHash);
     if (!valid) { res.status(401).json({ error: "Invalid credentials" }); return; }
@@ -49,13 +49,13 @@ router.use(requirePlatformAdmin);
 
 router.get("/gyms", async (req, res) => {
   try {
-    const gyms = await db.query.gymsTable.findMany({ orderBy: (t, { desc }) => [desc(t.createdAt)] });
+    const gyms = await db.select().from(gymsTable).orderBy(desc(gymsTable.createdAt));
     const result = await Promise.all(gyms.map(async g => {
-      const members = await db.query.membersTable.findMany({ where: eq(membersTable.gymId, g.id) });
-      const activeSub = await db.query.gymSubscriptionsTable.findFirst({
-        where: eq(gymSubscriptionsTable.gymId, g.id),
-        orderBy: (t, { desc }) => [desc(t.createdAt)],
-      });
+      const members = await db.select().from(membersTable).where(eq(membersTable.gymId, g.id));
+      const [activeSub] = await db.select().from(gymSubscriptionsTable)
+        .where(eq(gymSubscriptionsTable.gymId, g.id))
+        .orderBy(desc(gymSubscriptionsTable.createdAt))
+        .limit(1);
       return {
         id: g.id, name: g.name, slug: g.slug, plan: g.plan, status: g.status,
         memberJoinCode: g.memberJoinCode, memberLimit: g.memberLimit,
@@ -87,7 +87,7 @@ router.patch("/gyms/:id", async (req, res) => {
 
 router.get("/access-codes", async (req, res) => {
   try {
-    const codes = await db.query.accessCodesTable.findMany({ orderBy: (t, { desc }) => [desc(t.createdAt)] });
+    const codes = await db.select().from(accessCodesTable).orderBy(desc(accessCodesTable.createdAt));
     res.json(codes);
   } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[access-codes]", msg); res.status(500).json({ error: msg }); }
 });
@@ -116,9 +116,9 @@ router.delete("/access-codes/:id", async (req, res) => {
 
 router.get("/subscriptions", async (req, res) => {
   try {
-    const subs = await db.query.gymSubscriptionsTable.findMany({ orderBy: (t, { desc }) => [desc(t.createdAt)] });
+    const subs = await db.select().from(gymSubscriptionsTable).orderBy(desc(gymSubscriptionsTable.createdAt));
     const withGym = await Promise.all(subs.map(async s => {
-      const gym = await db.query.gymsTable.findFirst({ where: eq(gymsTable.id, s.gymId) });
+      const [gym] = await db.select().from(gymsTable).where(eq(gymsTable.id, s.gymId)).limit(1);
       return { ...s, gymName: gym?.name ?? "Unknown" };
     }));
     res.json(withGym);
@@ -143,10 +143,10 @@ router.post("/subscriptions", async (req, res) => {
 router.get("/stats", async (req, res) => {
   try {
     const [gyms, codes, allMembers, applications] = await Promise.all([
-      db.query.gymsTable.findMany(),
-      db.query.accessCodesTable.findMany(),
-      db.query.membersTable.findMany(),
-      db.query.gymApplicationsTable.findMany(),
+      db.select().from(gymsTable),
+      db.select().from(accessCodesTable),
+      db.select().from(membersTable),
+      db.select().from(gymApplicationsTable),
     ]);
     const totalGyms = gyms.length;
     const activeGyms = gyms.filter(g => g.status === "active").length;
@@ -159,12 +159,9 @@ router.get("/stats", async (req, res) => {
   } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[stats]", msg); res.status(500).json({ error: msg }); }
 });
 
-// ── GYM APPLICATIONS ──────────────────────────────────────────────────────
 router.get("/applications", async (req, res) => {
   try {
-    const apps = await db.query.gymApplicationsTable.findMany({
-      orderBy: (t, { desc }) => [desc(t.createdAt)],
-    });
+    const apps = await db.select().from(gymApplicationsTable).orderBy(desc(gymApplicationsTable.createdAt));
     res.json(apps);
   } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[applications get]", msg); res.status(500).json({ error: msg }); }
 });
@@ -172,27 +169,22 @@ router.get("/applications", async (req, res) => {
 router.patch("/applications/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const existing = await db.query.gymApplicationsTable.findFirst({
-      where: eq(gymApplicationsTable.id, id),
-    });
+    const [existing] = await db.select().from(gymApplicationsTable).where(eq(gymApplicationsTable.id, id)).limit(1);
     if (!existing) { res.status(404).json({ error: "Application not found" }); return; }
 
     const { action, assignedExpiry, assignedMemberLimit, rejectionReason, planRequest } = req.body;
 
     if (action === "approve") {
-      // Generate an access code for this application
       function generateCode(): string {
         const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         const part = () => { let s = ""; for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)]; return s; };
         return `${part()}-${part()}`;
       }
       const code = generateCode();
-      // Insert into access_codes table
       await db.insert(accessCodesTable).values({
         code,
         label: `${existing.gymName} — ${existing.ownerName}`,
       });
-      // Update application status
       const [updated] = await db.update(gymApplicationsTable).set({
         status: "approved",
         assignedAccessCode: code,
@@ -207,7 +199,6 @@ router.patch("/applications/:id", async (req, res) => {
       }).where(eq(gymApplicationsTable.id, id)).returning();
       res.json(updated);
     } else {
-      // Generic update
       const updates: Partial<typeof gymApplicationsTable.$inferInsert> = {};
       if (assignedExpiry !== undefined) updates.assignedExpiry = assignedExpiry;
       if (assignedMemberLimit !== undefined) updates.assignedMemberLimit = Number(assignedMemberLimit);
@@ -218,15 +209,12 @@ router.patch("/applications/:id", async (req, res) => {
   } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[applications patch]", msg); res.status(500).json({ error: msg }); }
 });
 
-// ── IMPERSONATE GYM ───────────────────────────────────────────────────────
 router.post("/impersonate/:gymId", async (req, res) => {
   try {
     const gymId = Number(req.params.gymId);
-    const gym = await db.query.gymsTable.findFirst({ where: eq(gymsTable.id, gymId) });
+    const [gym] = await db.select().from(gymsTable).where(eq(gymsTable.id, gymId)).limit(1);
     if (!gym) { res.status(404).json({ error: "Gym not found" }); return; }
-    const owner = await db.query.gymUsersTable.findFirst({
-      where: eq(gymUsersTable.gymId, gymId),
-    });
+    const [owner] = await db.select().from(gymUsersTable).where(eq(gymUsersTable.gymId, gymId)).limit(1);
     if (!owner) { res.status(404).json({ error: "No users found for this gym" }); return; }
     const token = signGymToken({ userId: owner.id, gymId: owner.gymId, email: owner.email, role: owner.role });
     res.json({
@@ -237,31 +225,25 @@ router.post("/impersonate/:gymId", async (req, res) => {
   } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[impersonate]", msg); res.status(500).json({ error: msg }); }
 });
 
-// ── DELETE GYM (cascade) ──────────────────────────────────────────────────
 router.delete("/gyms/:id", async (req, res) => {
   try {
     const gymId = Number(req.params.id);
-    const gym = await db.query.gymsTable.findFirst({ where: eq(gymsTable.id, gymId) });
+    const [gym] = await db.select().from(gymsTable).where(eq(gymsTable.id, gymId)).limit(1);
     if (!gym) { res.status(404).json({ error: "Gym not found" }); return; }
 
-    // Cascade delete in dependency order
     await db.delete(attendanceTable).where(eq(attendanceTable.gymId, gymId));
     await db.delete(paymentsTable).where(eq(paymentsTable.gymId, gymId));
     await db.delete(workoutPlansTable).where(eq(workoutPlansTable.gymId, gymId));
     await db.delete(membersTable).where(eq(membersTable.gymId, gymId));
     await db.delete(gymSubscriptionsTable).where(eq(gymSubscriptionsTable.gymId, gymId));
     await db.delete(gymUsersTable).where(eq(gymUsersTable.gymId, gymId));
-
-    // Delete branding & notification settings
     await db.delete(brandingTable).where(eq(brandingTable.gymId, gymId));
     await db.delete(notificationSettingsTable).where(eq(notificationSettingsTable.gymId, gymId));
-
     await db.delete(gymsTable).where(eq(gymsTable.id, gymId));
     res.json({ success: true, deletedGymId: gymId, gymName: gym.name });
   } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[delete gym]", msg); res.status(500).json({ error: msg }); }
 });
 
-// ── CHANGE GYM CREDENTIALS ────────────────────────────────────────────────
 router.patch("/gyms/:id/credentials", async (req, res) => {
   try {
     const gymId = Number(req.params.id);
@@ -275,20 +257,16 @@ router.patch("/gyms/:id/credentials", async (req, res) => {
       return;
     }
 
-    // Always target the gym OWNER — filter by role to avoid hitting member accounts
-    const owner = await db.query.gymUsersTable.findFirst({
-      where: and(eq(gymUsersTable.gymId, gymId), eq(gymUsersTable.role, "owner")),
-    });
+    const [owner] = await db.select().from(gymUsersTable)
+      .where(and(eq(gymUsersTable.gymId, gymId), eq(gymUsersTable.role, "owner")))
+      .limit(1);
     if (!owner) {
       res.status(404).json({ error: "No owner account found for this gym" });
       return;
     }
 
-    // Check for email conflict before attempting the update
     if (newEmail && newEmail !== owner.email) {
-      const conflict = await db.query.gymUsersTable.findFirst({
-        where: eq(gymUsersTable.email, newEmail),
-      });
+      const [conflict] = await db.select().from(gymUsersTable).where(eq(gymUsersTable.email, newEmail)).limit(1);
       if (conflict) {
         res.status(409).json({ error: "That email is already in use by another account" });
         return;
@@ -318,19 +296,17 @@ router.patch("/gyms/:id/credentials", async (req, res) => {
   }
 });
 
-// ── BACKUP & RECOVERY ─────────────────────────────────────────────────────
-
 router.get("/backup/health", async (_req, res) => {
   try {
     const [gyms, members, payments, attendance, subscriptions, codes, users, applications, dbInfo] = await Promise.all([
-      db.query.gymsTable.findMany(),
-      db.query.membersTable.findMany(),
-      db.query.paymentsTable.findMany(),
-      db.query.attendanceTable.findMany(),
-      db.query.gymSubscriptionsTable.findMany(),
-      db.query.accessCodesTable.findMany(),
-      db.query.gymUsersTable.findMany(),
-      db.query.gymApplicationsTable.findMany(),
+      db.select().from(gymsTable),
+      db.select().from(membersTable),
+      db.select().from(paymentsTable),
+      db.select().from(attendanceTable),
+      db.select().from(gymSubscriptionsTable),
+      db.select().from(accessCodesTable),
+      db.select().from(gymUsersTable),
+      db.select().from(gymApplicationsTable),
       db.execute<{ current_database: string; pg_version: string }>(
         "SELECT current_database(), split_part(version(), ' ', 2) AS pg_version"
       ),
@@ -366,12 +342,12 @@ router.get("/backup/health", async (_req, res) => {
 router.get("/backup/export", async (_req, res) => {
   try {
     const [gyms, members, payments, attendance, subscriptions, codes] = await Promise.all([
-      db.query.gymsTable.findMany(),
-      db.query.membersTable.findMany(),
-      db.query.paymentsTable.findMany(),
-      db.query.attendanceTable.findMany(),
-      db.query.gymSubscriptionsTable.findMany(),
-      db.query.accessCodesTable.findMany(),
+      db.select().from(gymsTable),
+      db.select().from(membersTable),
+      db.select().from(paymentsTable),
+      db.select().from(attendanceTable),
+      db.select().from(gymSubscriptionsTable),
+      db.select().from(accessCodesTable),
     ]);
     const date = new Date().toISOString().split("T")[0];
     const backup = { exportedAt: new Date().toISOString(), version: "2.0", gyms, members, payments, attendance, gym_subscriptions: subscriptions, access_codes: codes };
@@ -402,12 +378,12 @@ router.get("/backup/export/:table", async (req, res) => {
   try {
     let data: Record<string, unknown>[] = [];
     switch (table) {
-      case "gyms":          data = (await db.query.gymsTable.findMany()) as unknown as Record<string, unknown>[]; break;
-      case "members":       data = (await db.query.membersTable.findMany()) as unknown as Record<string, unknown>[]; break;
-      case "payments":      data = (await db.query.paymentsTable.findMany()) as unknown as Record<string, unknown>[]; break;
-      case "attendance":    data = (await db.query.attendanceTable.findMany()) as unknown as Record<string, unknown>[]; break;
-      case "subscriptions": data = (await db.query.gymSubscriptionsTable.findMany()) as unknown as Record<string, unknown>[]; break;
-      case "access_codes":  data = (await db.query.accessCodesTable.findMany()) as unknown as Record<string, unknown>[]; break;
+      case "gyms":          data = (await db.select().from(gymsTable)) as unknown as Record<string, unknown>[]; break;
+      case "members":       data = (await db.select().from(membersTable)) as unknown as Record<string, unknown>[]; break;
+      case "payments":      data = (await db.select().from(paymentsTable)) as unknown as Record<string, unknown>[]; break;
+      case "attendance":    data = (await db.select().from(attendanceTable)) as unknown as Record<string, unknown>[]; break;
+      case "subscriptions": data = (await db.select().from(gymSubscriptionsTable)) as unknown as Record<string, unknown>[]; break;
+      case "access_codes":  data = (await db.select().from(accessCodesTable)) as unknown as Record<string, unknown>[]; break;
       default: res.status(404).json({ error: "Unknown table" }); return;
     }
     const date = new Date().toISOString().split("T")[0];
@@ -445,7 +421,6 @@ router.post("/backup/import", async (req, res) => {
       access_codes?: Record<string, unknown>[];
     };
 
-    // Access codes (unique: code)
     for (const row of data.access_codes ?? []) {
       const t = track("access_codes");
       try {
@@ -461,12 +436,11 @@ router.post("/backup/import", async (req, res) => {
       } catch (e) { t.errors.push(String((e as Error).message)); }
     }
 
-    // Gyms (unique: slug — append suffix if conflict)
     for (const row of data.gyms ?? []) {
       const t = track("gyms");
       try {
-        let slug = String(row.slug ?? "").trim() || String(row.name ?? "gym").toLowerCase().replace(/[^a-z0-9]/g, "-");
-        const existing = await db.query.gymsTable.findFirst({ where: eq(gymsTable.slug, slug) });
+        const slug = String(row.slug ?? "").trim() || String(row.name ?? "gym").toLowerCase().replace(/[^a-z0-9]/g, "-");
+        const [existing] = await db.select().from(gymsTable).where(eq(gymsTable.slug, slug)).limit(1);
         if (existing) { t.skipped++; continue; }
         await db.insert(gymsTable).values({
           name: String(row.name ?? "Imported Gym"),
@@ -481,7 +455,6 @@ router.post("/backup/import", async (req, res) => {
       } catch (e) { t.errors.push(String((e as Error).message)); }
     }
 
-    // Members — insert without original id, require gymId
     for (const row of data.members ?? []) {
       const t = track("members");
       try {
@@ -501,7 +474,6 @@ router.post("/backup/import", async (req, res) => {
       } catch (e) { t.errors.push(String((e as Error).message)); }
     }
 
-    // Payments — append only
     for (const row of data.payments ?? []) {
       const t = track("payments");
       try {
@@ -518,7 +490,6 @@ router.post("/backup/import", async (req, res) => {
       } catch (e) { t.errors.push(String((e as Error).message)); }
     }
 
-    // Attendance — append only
     for (const row of data.attendance ?? []) {
       const t = track("attendance");
       try {
@@ -533,7 +504,6 @@ router.post("/backup/import", async (req, res) => {
       } catch (e) { t.errors.push(String((e as Error).message)); }
     }
 
-    // Subscriptions — append only
     for (const row of data.gym_subscriptions ?? []) {
       const t = track("gym_subscriptions");
       try {

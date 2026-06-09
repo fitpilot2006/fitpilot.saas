@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, membersTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth.js";
 
 const router = Router();
@@ -11,8 +11,6 @@ function genMemberCode(): string {
   return `MEM-${digits}`;
 }
 
-/** Compute status dynamically — if a member is "active" but their expiry has passed,
- *  treat them as "expired" without requiring a DB write. */
 function effectiveStatus(m: typeof membersTable.$inferSelect): string {
   if (m.status === "active") {
     const today = new Date();
@@ -39,10 +37,9 @@ router.get("/", async (req, res) => {
     const gymId = req.gymId!;
     const { status, search } = req.query as { status?: string; search?: string };
 
-    let members = await db.query.membersTable.findMany({
-      where: eq(membersTable.gymId, gymId),
-      orderBy: (t, { desc }) => [desc(t.joinedAt)],
-    });
+    let members = await db.select().from(membersTable)
+      .where(eq(membersTable.gymId, gymId))
+      .orderBy(desc(membersTable.joinedAt));
 
     if (status) members = members.filter(m => effectiveStatus(m) === status);
     if (search) {
@@ -91,9 +88,9 @@ router.get("/me", async (req, res) => {
   try {
     const gymId = req.gymId!;
     const email = req.userEmail!;
-    const member = await db.query.membersTable.findFirst({
-      where: and(eq(membersTable.gymId, gymId), eq(membersTable.email, email)),
-    });
+    const [member] = await db.select().from(membersTable)
+      .where(and(eq(membersTable.gymId, gymId), eq(membersTable.email, email)))
+      .limit(1);
     if (!member) { res.status(404).json({ error: "Member profile not found" }); return; }
     res.json(serializeMember(member));
   } catch (err) {
@@ -106,9 +103,9 @@ router.get("/:id", async (req, res) => {
   try {
     const gymId = req.gymId!;
     const id = Number(req.params.id);
-    const member = await db.query.membersTable.findFirst({
-      where: and(eq(membersTable.id, id), eq(membersTable.gymId, gymId)),
-    });
+    const [member] = await db.select().from(membersTable)
+      .where(and(eq(membersTable.id, id), eq(membersTable.gymId, gymId)))
+      .limit(1);
     if (!member) { res.status(404).json({ error: "Member not found" }); return; }
     res.json(serializeMember(member));
   } catch (err) {
@@ -121,9 +118,9 @@ router.patch("/:id", async (req, res) => {
   try {
     const gymId = req.gymId!;
     const id = Number(req.params.id);
-    const existing = await db.query.membersTable.findFirst({
-      where: and(eq(membersTable.id, id), eq(membersTable.gymId, gymId)),
-    });
+    const [existing] = await db.select().from(membersTable)
+      .where(and(eq(membersTable.id, id), eq(membersTable.gymId, gymId)))
+      .limit(1);
     if (!existing) { res.status(404).json({ error: "Member not found" }); return; }
 
     const allowed = ["name", "email", "phone", "membershipType", "membershipExpiry", "status", "workoutPlanId", "notes", "photoUrl", "emergencyContact", "address", "dateOfBirth"] as const;
@@ -145,9 +142,9 @@ router.delete("/:id", async (req, res) => {
   try {
     const gymId = req.gymId!;
     const id = Number(req.params.id);
-    const existing = await db.query.membersTable.findFirst({
-      where: and(eq(membersTable.id, id), eq(membersTable.gymId, gymId)),
-    });
+    const [existing] = await db.select().from(membersTable)
+      .where(and(eq(membersTable.id, id), eq(membersTable.gymId, gymId)))
+      .limit(1);
     if (!existing) { res.status(404).json({ error: "Member not found" }); return; }
     await db.delete(membersTable).where(and(eq(membersTable.id, id), eq(membersTable.gymId, gymId)));
     res.status(204).send();
