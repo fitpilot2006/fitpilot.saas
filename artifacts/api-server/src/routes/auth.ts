@@ -130,7 +130,14 @@ router.post("/signup/gym", async (req, res) => {
     const slug = gymName.toLowerCase().replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-") + "-" + Date.now();
     const memberJoinCode = generateMemberJoinCode();
 
-    const [gym] = await db.insert(gymsTable).values({ name: gymName, slug, memberJoinCode }).returning();
+    const codePlan: string = (code as any).plan ?? "basic";
+    const memberLimitByPlan: Record<string, number | null> = { basic: 100, pro: 500, enterprise: null, starter: 100 };
+    const memberLimit = memberLimitByPlan[codePlan] ?? 100;
+
+    const [gym] = await db.insert(gymsTable).values({
+      name: gymName, slug, memberJoinCode, plan: codePlan,
+      memberLimit: memberLimit ?? undefined,
+    }).returning();
     const passwordHash = await bcrypt.hash(passwordRaw, 10);
     const [user] = await db.insert(gymUsersTable).values({ gymId: gym.id, email, passwordHash, name, role: "owner" }).returning();
 
@@ -171,6 +178,15 @@ router.post("/signup/member", async (req, res) => {
     if (gym.status === "suspended") {
       res.status(403).json({ error: "This gym is currently suspended" });
       return;
+    }
+
+    if (gym.memberLimit !== null) {
+      const { membersTable: mTable } = await import("@workspace/db");
+      const existingMembers = await db.select().from(mTable).where(eq(mTable.gymId, gym.id));
+      if (existingMembers.length >= gym.memberLimit) {
+        res.status(403).json({ error: "Member limit reached. Please ask the gym owner to upgrade their plan." });
+        return;
+      }
     }
 
     const [existing] = await db.select().from(gymUsersTable).where(eq(gymUsersTable.email, email)).limit(1);

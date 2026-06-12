@@ -373,39 +373,58 @@ const TESTIMONIALS = [
 // ─── COMING SOON ───────────────────────────────────────────────────────────
 
 const ROADMAP = [
-  { icon: MessageSquare, label: "WhatsApp Automation", desc: "Auto-send renewal reminders, payment receipts, and check-in confirmations via WhatsApp." },
-  { icon: Apple, label: "Mobile App", desc: "Native iOS & Android app for gym owners, staff, and members — with push notifications." },
-  { icon: QrCode, label: "QR Check-in Kiosk", desc: "Dedicated tablet kiosk mode for fully reception-free member self check-in." },
-  { icon: Brain, label: "Smart Member Retention AI", desc: "AI flags at-risk members before they cancel — and suggests personalized re-engagement actions." },
-  { icon: Cpu, label: "AI Personal Trainer Chat", desc: "Members chat with an AI coach for real-time workout adjustments, form tips, and motivation." },
-  { icon: GitBranch, label: "Advanced Multi-Branch", desc: "Cross-branch analytics, staff transfers, and unified billing for gym chains." },
-  { icon: UserCog, label: "Staff & Trainer Management", desc: "Trainer schedules, client assignments, session tracking, and performance reports." },
-  { icon: Smartphone, label: "Wearable Device Integration", desc: "Sync Apple Watch, Garmin, and Fitbit data into member profiles automatically." },
-  { icon: Bell, label: "Automated Renewal Reminders", desc: "Smart multi-channel reminders via email and SMS that fire at the right time." },
-  { icon: Sparkles, label: "AI Business Insights", desc: "AI-powered recommendations for pricing, retention, and growth opportunities." },
-  { icon: CreditCard, label: "Online Membership Sales", desc: "Sell memberships online with a branded checkout page — no third-party tools needed." },
-  { icon: PieChart, label: "Smart Revenue Forecasting", desc: "Predict next month's revenue using historical trends, churn risk, and seasonal patterns." },
+  { icon: Smartphone, label: "Mobile Apps (iOS & Android)", desc: "Native apps for gym owners, staff, and members — with push notifications and offline access." },
+  { icon: QrCode, label: "QR Code Check-In", desc: "Contactless member check-in via QR scanning at the door — no front desk needed." },
+  { icon: Brain, label: "AI Business Insights", desc: "AI-powered recommendations for pricing, retention, and revenue growth opportunities." },
+  { icon: Bell, label: "Automated Lead Management", desc: "Capture and nurture gym leads automatically — from first enquiry to signed membership." },
+  { icon: UserCog, label: "Trainer Performance Tracking", desc: "Monitor trainer sessions, client ratings, and output — all in one dashboard." },
+  { icon: Star, label: "Member Progress Photos", desc: "Before/after photo galleries stored securely on member profiles for transformation tracking." },
+  { icon: TrendingUp, label: "Smart Membership Renewals", desc: "AI-powered renewal reminders and one-click renewal flows that reduce churn automatically." },
+  { icon: Building2, label: "Public Gym Website Builder", desc: "Create a professional branded website for your gym in minutes — no developer needed." },
+  { icon: Calendar, label: "Online Class Booking", desc: "Let members browse and book classes, PT sessions, and group training online." },
+  { icon: CreditCard, label: "Stripe Subscription Billing", desc: "Automated recurring billing and payment collection — memberships renew themselves." },
 ];
 
 // ─── PLANS ─────────────────────────────────────────────────────────────────
 
 const PLANS = [
   {
-    name: "Starter", price: "$29", period: "/month",
+    name: "Basic", price: "$29", period: "/month",
     desc: "Perfect for independent gym owners just getting started.",
-    features: ["Up to 100 members", "Attendance & QR check-in", "Basic payment logs", "Member portal", "Email support"],
+    features: [
+      "Up to 100 Members",
+      "Attendance Tracking",
+      "Payment Management",
+      "Member Management",
+      "Basic Reports",
+    ],
     cta: "Start Free Trial", highlight: false,
   },
   {
     name: "Pro", price: "$79", period: "/month",
-    desc: "For growing gyms that need more power and automation.",
-    features: ["Up to 500 members", "Everything in Starter", "Staff management", "Workout plan builder", "Advanced analytics", "Renewal automation", "Priority support"],
+    desc: "For growing gyms that need AI-powered tools and more capacity.",
+    features: [
+      "Up to 500 Members",
+      "Everything in Basic",
+      "AI Workout Generator",
+      "AI Diet Planner",
+      "Advanced Reports",
+      "WhatsApp Features",
+      "Multi Staff Accounts",
+    ],
     cta: "Start Free Trial", highlight: true,
   },
   {
     name: "Enterprise", price: "Custom", period: "",
-    desc: "For gym chains and large multi-branch operations.",
-    features: ["Unlimited members", "Everything in Pro", "Multi-branch management", "Custom integrations", "Dedicated onboarding", "SLA support"],
+    desc: "For gym chains and large multi-location operations.",
+    features: [
+      "Unlimited Members",
+      "Everything in Pro",
+      "Multi Branch Support",
+      "Priority Support",
+      "Advanced Analytics",
+      "Future Premium Features",
+    ],
     cta: "Contact Us", highlight: false,
   },
 ];
@@ -623,22 +642,28 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── STATS ────────────────────────────────────────────── */}
-      <section className="py-16 px-4 sm:px-6 border-y border-white/6 bg-[#080808]">
-        <div className="max-w-4xl mx-auto grid grid-cols-2 sm:grid-cols-4 gap-8">
+      {/* ── TRUST BAR ────────────────────────────────────────── */}
+      <section className="py-14 px-4 sm:px-6 border-y border-white/6 bg-[#080808]">
+        <div className="max-w-5xl mx-auto grid grid-cols-2 sm:grid-cols-4 gap-6">
           {[
-            { value: 10000, suffix: "+", label: "Members Managed", prefix: "" },
-            { value: 500, suffix: "+", label: "Gyms Powered", prefix: "" },
-            { value: 99.9, suffix: "% Uptime", label: "Platform Reliability", prefix: "" },
-            { value: 40, suffix: "%", label: "Avg. Renewal Increase", prefix: "+" },
-          ].map((s, i) => (
-            <Reveal key={s.label} delay={i * 0.08} className="text-center">
-              <p className="text-3xl sm:text-4xl font-black text-white">
-                {s.prefix}<Counter to={s.value} suffix={s.suffix} />
-              </p>
-              <p className="text-xs text-white/30 mt-1.5">{s.label}</p>
-            </Reveal>
-          ))}
+            { icon: Zap, title: "Launch in 5 Minutes", desc: "No complex setup. Register, log in, start managing." },
+            { icon: Smartphone, title: "Works on Any Device", desc: "Fully responsive — desktop, tablet, or phone." },
+            { icon: Clock, title: "Real-Time Dashboard", desc: "Live attendance, revenue, and member data." },
+            { icon: Shield, title: "No Lock-In Contracts", desc: "Upgrade or cancel at any time. You're in control." },
+          ].map((item, i) => {
+            const Icon = item.icon;
+            return (
+              <Reveal key={item.title} delay={i * 0.08} className="flex flex-col items-center text-center gap-3">
+                <div className="w-10 h-10 bg-[#E10600]/12 rounded-xl flex items-center justify-center">
+                  <Icon className="w-5 h-5 text-[#E10600]" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-white">{item.title}</p>
+                  <p className="text-xs text-white/35 mt-1 leading-relaxed">{item.desc}</p>
+                </div>
+              </Reveal>
+            );
+          })}
         </div>
       </section>
 
@@ -798,7 +823,7 @@ export default function LandingPage() {
                   </ul>
                   <div className="flex items-center gap-1.5 text-xs text-white/30">
                     <Zap className="w-3.5 h-3.5 text-[#E10600]" />
-                    <span>Available on all plans · Gym staff dashboard</span>
+                    <span>Pro &amp; Enterprise plans · Gym staff dashboard</span>
                   </div>
                 </div>
               </motion.div>
@@ -837,7 +862,7 @@ export default function LandingPage() {
                   </ul>
                   <div className="flex items-center gap-1.5 text-xs text-white/30">
                     <Zap className="w-3.5 h-3.5 text-violet-400" />
-                    <span>Available on all plans · Gym staff dashboard</span>
+                    <span>Pro &amp; Enterprise plans · Gym staff dashboard</span>
                   </div>
                 </div>
               </motion.div>

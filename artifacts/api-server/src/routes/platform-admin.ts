@@ -94,14 +94,19 @@ router.get("/access-codes", async (req, res) => {
 
 router.post("/access-codes", async (req, res) => {
   try {
-    const { label } = req.body as { label?: string };
+    const { label, plan, trialDays } = req.body as { label?: string; plan?: string; trialDays?: number };
     function generateCode(): string {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const part = () => { let s = ""; for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)]; return s; };
       return `${part()}-${part()}`;
     }
     const code = generateCode();
-    const [created] = await db.insert(accessCodesTable).values({ code, label: label ?? null }).returning();
+    const validPlans = ["basic", "pro", "enterprise"];
+    const codePlan = plan && validPlans.includes(plan) ? plan : "basic";
+    const [created] = await db.insert(accessCodesTable).values({
+      code, label: label ?? null, plan: codePlan,
+      trialDays: trialDays ? Number(trialDays) : 30,
+    }).returning();
     res.status(201).json(created);
   } catch (err) { const msg = err instanceof Error ? err.message : String(err); console.error("[access-codes post]", msg); res.status(500).json({ error: msg }); }
 });

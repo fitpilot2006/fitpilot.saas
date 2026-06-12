@@ -150,7 +150,16 @@ router.post("/signup/gym", async (req, res) => {
     }
     const slug = gymName.toLowerCase().replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-") + "-" + Date.now();
     const memberJoinCode = generateMemberJoinCode();
-    const [gym] = await db.insert(gymsTable).values({ name: gymName, slug, memberJoinCode }).returning();
+    const codePlan = code.plan ?? "basic";
+    const memberLimitByPlan = { basic: 100, pro: 500, enterprise: null, starter: 100 };
+    const memberLimit = memberLimitByPlan[codePlan] ?? 100;
+    const [gym] = await db.insert(gymsTable).values({
+      name: gymName,
+      slug,
+      memberJoinCode,
+      plan: codePlan,
+      memberLimit: memberLimit ?? void 0
+    }).returning();
     const passwordHash = await bcrypt.hash(passwordRaw, 10);
     const [user] = await db.insert(gymUsersTable).values({ gymId: gym.id, email, passwordHash, name, role: "owner" }).returning();
     await db.update(accessCodesTable).set({ used: true, usedAt: /* @__PURE__ */ new Date(), usedByGymId: gym.id }).where(eq(accessCodesTable.id, code.id));
@@ -185,6 +194,14 @@ router.post("/signup/member", async (req, res) => {
       res.status(403).json({ error: "This gym is currently suspended" });
       return;
     }
+    if (gym.memberLimit !== null) {
+      const { membersTable: mTable } = await import("@workspace/db");
+      const existingMembers = await db.select().from(mTable).where(eq(mTable.gymId, gym.id));
+      if (existingMembers.length >= gym.memberLimit) {
+        res.status(403).json({ error: "Member limit reached. Please ask the gym owner to upgrade their plan." });
+        return;
+      }
+    }
     const [existing] = await db.select().from(gymUsersTable).where(eq(gymUsersTable.email, email)).limit(1);
     if (existing) {
       res.status(400).json({ error: "Email already registered" });
@@ -195,8 +212,8 @@ router.post("/signup/member", async (req, res) => {
     const expiry = /* @__PURE__ */ new Date();
     expiry.setMonth(expiry.getMonth() + 1);
     const expiryStr = expiry.toISOString().split("T")[0];
-    const { membersTable: membersTable8 } = await import("@workspace/db");
-    await db.insert(membersTable8).values({ gymId: gym.id, name, email, phone: phone || "", membershipType: "basic", membershipExpiry: expiryStr });
+    const { membersTable: membersTable9 } = await import("@workspace/db");
+    await db.insert(membersTable9).values({ gymId: gym.id, name, email, phone: phone || "", membershipType: "basic", membershipExpiry: expiryStr });
     const token = signGymToken({ userId: user.id, gymId: gym.id, email: user.email, role: user.role });
     res.status(201).json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, gymId: gym.id } });
   } catch (err) {
@@ -341,6 +358,16 @@ router2.post("/", async (req, res) => {
     if (!name || !email || !phone || !membershipType || !membershipExpiry) {
       res.status(400).json({ error: "Missing required fields" });
       return;
+    }
+    const { gymsTable: gymsTable6 } = await import("@workspace/db");
+    const { eq: eqFn } = await import("drizzle-orm");
+    const [gym] = await db2.select().from(gymsTable6).where(eqFn(gymsTable6.id, gymId)).limit(1);
+    if (gym?.memberLimit !== null && gym?.memberLimit !== void 0) {
+      const existing = await db2.select().from(membersTable).where(eq2(membersTable.gymId, gymId));
+      if (existing.length >= gym.memberLimit) {
+        res.status(403).json({ error: `Member limit reached (${gym.memberLimit}). Upgrade your plan to add more members.` });
+        return;
+      }
     }
     const qrToken = `GF-${gymId}-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
     const memberCode = genMemberCode();
@@ -1158,9 +1185,16 @@ router8.post("/access-codes", async (req, res) => {
       return `${part()}-${part()}`;
     };
     var generateCode = generateCode2;
-    const { label } = req.body;
+    const { label, plan, trialDays } = req.body;
     const code = generateCode2();
-    const [created] = await db8.insert(accessCodesTable2).values({ code, label: label ?? null }).returning();
+    const validPlans = ["basic", "pro", "enterprise"];
+    const codePlan = plan && validPlans.includes(plan) ? plan : "basic";
+    const [created] = await db8.insert(accessCodesTable2).values({
+      code,
+      label: label ?? null,
+      plan: codePlan,
+      trialDays: trialDays ? Number(trialDays) : 30
+    }).returning();
     res.status(201).json(created);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -2862,6 +2896,36 @@ router13.delete("/:id", async (req, res) => {
 });
 var ai_diet_default = router13;
 
+// src/routes/gym.ts
+import { Router as Router14 } from "express";
+import { db as db13, gymsTable as gymsTable5, membersTable as membersTable8 } from "@workspace/db";
+import { eq as eq12 } from "drizzle-orm";
+var router14 = Router14();
+router14.use(requireAuth);
+router14.get("/info", async (req, res) => {
+  try {
+    const gymId = req.gymId;
+    const [gym] = await db13.select().from(gymsTable5).where(eq12(gymsTable5.id, gymId)).limit(1);
+    if (!gym) {
+      res.status(404).json({ error: "Gym not found" });
+      return;
+    }
+    const members = await db13.select().from(membersTable8).where(eq12(membersTable8.gymId, gymId));
+    res.json({
+      plan: gym.plan,
+      memberLimit: gym.memberLimit,
+      memberCount: members.length,
+      subscriptionExpiry: gym.subscriptionExpiry,
+      status: gym.status
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[gym/info]", msg);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+var gym_default = router14;
+
 // src/index.ts
 var __dirname = path2.dirname(fileURLToPath(import.meta.url));
 var app = express();
@@ -2897,6 +2961,7 @@ app.use("/api/upload", upload_default);
 app.use("/api/gym-applications", gym_applications_default);
 app.use("/api/ai-workout", ai_workout_default);
 app.use("/api/ai-diet", ai_diet_default);
+app.use("/api/gym", gym_default);
 app.use((_req, res) => {
   res.status(404).json({ error: "Not found" });
 });

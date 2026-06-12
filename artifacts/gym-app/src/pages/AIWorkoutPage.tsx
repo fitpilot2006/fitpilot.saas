@@ -4,9 +4,11 @@ import {
   Brain, Dumbbell, ChevronDown, ChevronUp, Trash2, Save,
   Loader2, Zap, Clock, RotateCcw, User, Calendar,
   Target, TrendingUp, AlertCircle, CheckCircle2, Info,
-  MapPin, Package, Activity, ChevronRight,
+  MapPin, Package, Activity, ChevronRight, Lock, ArrowRight,
 } from "lucide-react";
 import { api } from "../lib/api.js";
+
+interface GymInfo { plan: string; memberLimit: number | null; memberCount: number; }
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
 
@@ -174,6 +176,11 @@ export default function AIWorkoutPage() {
   const [savedMsg, setSavedMsg] = useState("");
   const [deleteId, setDeleteId] = useState<number | null>(null);
 
+  const { data: gymInfo } = useQuery<GymInfo>({
+    queryKey: ["gym-info"],
+    queryFn: () => api.get("/gym/info"),
+  });
+
   const { data: members = [] } = useQuery<Member[]>({
     queryKey: ["members"],
     queryFn: () => api.get("/members"),
@@ -232,6 +239,41 @@ export default function AIWorkoutPage() {
 
   const has4WeekPlan = generated?.weeks && generated.weeks.length > 0;
   const currentWeek = has4WeekPlan ? generated!.weeks![activeWeek] : null;
+
+  const isBasicPlan = gymInfo && (gymInfo.plan === "basic" || gymInfo.plan === "starter");
+
+  if (isBasicPlan) {
+    return (
+      <div className="max-w-5xl mx-auto flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
+        <div className="bg-white/3 border border-white/8 rounded-2xl p-10 max-w-md w-full">
+          <div className="w-14 h-14 bg-white/5 rounded-2xl flex items-center justify-center mx-auto mb-5 border border-white/8">
+            <Lock className="w-7 h-7 text-white/40" />
+          </div>
+          <p className="text-xs font-semibold text-white/30 uppercase tracking-widest mb-2">Pro Feature</p>
+          <h2 className="text-xl font-black text-white mb-3">AI Workout Generator</h2>
+          <p className="text-sm text-white/45 leading-relaxed mb-6">
+            Upgrade your plan to access the 4-week AI workout generator — personalised programs for every member, instantly.
+          </p>
+          <div className="space-y-2 text-left mb-7">
+            {["4-week progressive programs", "Goal, location & injury filtering", "Full sets/reps/rest breakdown", "Saved to member profiles"].map(f => (
+              <div key={f} className="flex items-center gap-2 text-xs text-white/50">
+                <div className="w-4 h-4 rounded-full bg-white/6 flex items-center justify-center flex-shrink-0">
+                  <ArrowRight className="w-2.5 h-2.5 text-white/30" />
+                </div>
+                {f}
+              </div>
+            ))}
+          </div>
+          <a href="mailto:fitpilot.saas@gmail.com?subject=Upgrade%20to%20Pro&body=Hi%20FitPilot%20Team%2C%20I%20would%20like%20to%20upgrade%20my%20plan%20to%20Pro.">
+            <button className="w-full bg-[var(--gym-primary)] hover:opacity-90 text-white font-bold py-3 rounded-xl text-sm transition-all shadow-lg" style={{ boxShadow: "0 8px 24px var(--gym-primary)40" }}>
+              Upgrade to Pro
+            </button>
+          </a>
+          <p className="text-xs text-white/25 mt-3">Contact us at fitpilot.saas@gmail.com</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">

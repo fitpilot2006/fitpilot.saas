@@ -20,6 +20,7 @@ interface Gym {
 }
 interface AccessCode {
   id: number; code: string; label: string | null;
+  plan: string; trialDays: number;
   active: boolean; used: boolean; usedAt: string | null; createdAt: string;
 }
 interface PlatformStats {
@@ -47,7 +48,7 @@ interface ImportResult {
   summary: Record<string, { inserted: number; skipped: number; errors: string[] }>;
 }
 
-const PLANS = ["starter", "basic", "pro", "enterprise"];
+const PLANS = ["basic", "pro", "enterprise"];
 const SUB_DURATIONS = [
   { label: "1 Month", months: 1 },
   { label: "3 Months", months: 3 },
@@ -87,6 +88,8 @@ export default function PlatformAdminDashboard() {
   const paUser = getPaUser();
   const [tab, setTab] = useState<TabKey>("overview");
   const [codeLabel, setCodeLabel] = useState("");
+  const [codePlan, setCodePlan] = useState("basic");
+  const [codeTrialDays, setCodeTrialDays] = useState("30");
   const [editGym, setEditGym] = useState<Gym | null>(null);
   const [editForm, setEditForm] = useState({ plan: "", memberLimit: "", subscriptionExpiry: "", status: "" });
   const [subModal, setSubModal] = useState<Gym | null>(null);
@@ -156,8 +159,12 @@ export default function PlatformAdminDashboard() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["pa-gyms"] }); setEditGym(null); },
   });
   const createCodeMutation = useMutation({
-    mutationFn: () => api.post("/platform-admin/access-codes", { label: codeLabel || null }, true),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["pa-codes"] }); qc.invalidateQueries({ queryKey: ["pa-stats"] }); setCodeLabel(""); },
+    mutationFn: () => api.post("/platform-admin/access-codes", { label: codeLabel || null, plan: codePlan, trialDays: Number(codeTrialDays) || 30 }, true),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["pa-codes"] });
+      qc.invalidateQueries({ queryKey: ["pa-stats"] });
+      setCodeLabel(""); setCodePlan("basic"); setCodeTrialDays("30");
+    },
   });
   const deleteCodeMutation = useMutation({
     mutationFn: (id: number) => api.delete(`/platform-admin/access-codes/${id}`, true),
@@ -602,13 +609,27 @@ export default function PlatformAdminDashboard() {
         {/* ACCESS CODES */}
         {tab === "codes" && (
           <div className="space-y-4">
-            <div className="flex gap-3">
-              <input value={codeLabel} onChange={e => setCodeLabel(e.target.value)} placeholder="Label (optional)"
-                className="flex-1 bg-slate-900 border border-white/8 rounded-xl px-4 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-violet-500/50" />
-              <button onClick={() => createCodeMutation.mutate()} disabled={createCodeMutation.isPending}
-                className="flex items-center gap-2 bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-violet-500/20">
-                <Plus className="w-4 h-4" /> Generate Code
-              </button>
+            <div className="bg-slate-900 border border-white/5 rounded-2xl p-5">
+              <h3 className="text-sm font-semibold text-white mb-4">Generate New Access Code</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+                <input value={codeLabel} onChange={e => setCodeLabel(e.target.value)} placeholder="Label (optional, e.g. 'Trial – June')"
+                  className="bg-slate-800 border border-white/8 rounded-xl px-4 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-violet-500/50" />
+                <select value={codePlan} onChange={e => setCodePlan(e.target.value)}
+                  className="bg-slate-800 border border-white/8 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-violet-500/50 capitalize">
+                  {PLANS.map(p => <option key={p} value={p} className="capitalize">{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
+                </select>
+                <input type="number" min="1" max="365" value={codeTrialDays} onChange={e => setCodeTrialDays(e.target.value)} placeholder="Trial days (default 30)"
+                  className="bg-slate-800 border border-white/8 rounded-xl px-4 py-2.5 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-violet-500/50" />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs text-slate-500">
+                  Plan sets the gym's feature access. Trial days is informational for now.
+                </p>
+                <button onClick={() => createCodeMutation.mutate()} disabled={createCodeMutation.isPending}
+                  className="flex items-center gap-2 bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-violet-500/20 flex-shrink-0">
+                  <Plus className="w-4 h-4" /> Generate Code
+                </button>
+              </div>
             </div>
             <div className="bg-slate-900 border border-white/5 rounded-2xl overflow-hidden">
               {codesLoading ? (
@@ -624,6 +645,7 @@ export default function PlatformAdminDashboard() {
                       <tr className="border-b border-white/5 text-slate-500 text-xs uppercase tracking-wider">
                         <th className="px-5 py-3 text-left font-medium">Code</th>
                         <th className="px-4 py-3 text-left font-medium hidden sm:table-cell">Label</th>
+                        <th className="px-4 py-3 text-left font-medium">Plan</th>
                         <th className="px-4 py-3 text-left font-medium">Status</th>
                         <th className="px-4 py-3 text-left font-medium hidden md:table-cell">Created</th>
                         <th className="px-4 py-3 text-right w-16">Del</th>
@@ -636,6 +658,13 @@ export default function PlatformAdminDashboard() {
                             <span className="font-mono font-bold text-white text-base tracking-widest">{c.code}</span>
                           </td>
                           <td className="px-4 py-3 text-slate-400 hidden sm:table-cell">{c.label ?? "—"}</td>
+                          <td className="px-4 py-3">
+                            <span className={`text-xs px-2 py-0.5 rounded-md font-semibold capitalize ${
+                              c.plan === "enterprise" ? "bg-amber-500/15 text-amber-400" :
+                              c.plan === "pro" ? "bg-violet-500/15 text-violet-400" :
+                              "bg-slate-700 text-slate-400"
+                            }`}>{c.plan ?? "basic"}</span>
+                          </td>
                           <td className="px-4 py-3">
                             {c.used ? (
                               <span className="text-xs bg-slate-700 text-slate-400 px-2 py-0.5 rounded-full">Used</span>

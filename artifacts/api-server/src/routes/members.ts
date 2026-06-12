@@ -67,6 +67,17 @@ router.post("/", async (req, res) => {
       return;
     }
 
+    const { gymsTable } = await import("@workspace/db");
+    const { eq: eqFn } = await import("drizzle-orm");
+    const [gym] = await db.select().from(gymsTable).where(eqFn(gymsTable.id, gymId)).limit(1);
+    if (gym?.memberLimit !== null && gym?.memberLimit !== undefined) {
+      const existing = await db.select().from(membersTable).where(eq(membersTable.gymId, gymId));
+      if (existing.length >= gym.memberLimit) {
+        res.status(403).json({ error: `Member limit reached (${gym.memberLimit}). Upgrade your plan to add more members.` });
+        return;
+      }
+    }
+
     const qrToken = `GF-${gymId}-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
     const memberCode = genMemberCode();
 
